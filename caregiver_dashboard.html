@@ -1,0 +1,983 @@
+<!doctype html>
+<!-- ET AAC caregiver dashboard (single file).
+     Same look as the Caregiver console (caregiver.css, inlined below).
+     Talks to Firebase Realtime Database over REST, so it works from file:// or any static host. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ET AAC — Caregiver</title>
+<!-- Firebase App and Realtime Database compat SDKs for real-time listeners -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+/* Controls the design of the caregiver dashboard.
+   Handles its layout, cards, buttons, alerts, and responsive view. */
+
+/* Caregiver dashboard styles. */
+:root{--ink:#1f2933;--muted:#687585;--line:#dce2e8;--paper:#fff;--page:#f4f6f7;--accent:#275d8f;--accent-soft:#eef5fa;--success:#2f7653;--warning:#8a641e;--warning-soft:#fff8e8;--danger:#a52d2d;--danger-soft:#fff1f1}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font-family:"Segoe UI",Arial,sans-serif;line-height:1.45}button{font:inherit}.topbar{min-height:72px;padding:13px 34px;background:var(--paper);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.brand{display:flex;gap:12px;align-items:center}.brand-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #bcc9d4;color:var(--accent);font-size:11px;font-weight:800}.eyebrow,.section-kicker{font-size:10px;font-weight:800;letter-spacing:1.7px;color:var(--muted)}.topbar h1{margin:1px 0;font-size:20px;font-weight:650}.system-state{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.system-state span:first-child{width:8px;height:8px;border-radius:50%;background:var(--success)}.system-state .bad{background:var(--danger)}.page{max-width:1160px;margin:auto;padding:30px 24px 50px}.intro{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:18px}.intro h2{margin:4px 0;font-size:28px;font-weight:650}.intro p{margin:0;color:var(--muted);font-size:14px}.patient-chip{padding:11px 15px;border:1px solid var(--line);background:var(--paper);min-width:130px}.patient-chip span{display:block;color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:1px}.patient-chip strong{font-size:14px}.alert{padding:13px 16px;margin-bottom:12px;border-left:4px solid var(--warning);background:var(--warning-soft);display:flex;gap:12px;align-items:baseline;font-size:12px}.alert strong{font-size:12px}.alert.critical{border-left-color:var(--danger);background:var(--danger-soft);color:#762020}.caregiver-grid{display:grid;grid-template-columns:1.25fr 1fr;gap:15px}.panel{background:var(--paper);border:1px solid var(--line);padding:20px}.panel-title{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:15px}.panel-title>div{display:flex;gap:9px;align-items:center}.panel h3{margin:0;font-size:16px;font-weight:650}.number{font-size:9px;color:#8b96a1;letter-spacing:1px}.instruction{font-size:9px;font-weight:800;letter-spacing:.8px;color:var(--muted)}.large-message{min-height:125px;padding:20px;background:var(--accent-soft);border-left:4px solid var(--accent);display:flex;align-items:center;font-size:25px;font-weight:650}.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-top:0}.summary-grid div{padding:10px;border-right:1px solid var(--line)}.summary-grid div:last-child{border:0}.summary-grid span,.check-row span{display:block;color:var(--muted);font-size:10px}.summary-grid strong{font-size:12px}.check-row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);font-size:12px}.check-row:last-child{border:0}.check-row strong{font-weight:650}.muted{color:var(--muted);font-size:12px}.setup-actions{display:flex;gap:8px}.primary,.secondary{padding:10px 14px;cursor:pointer;font-weight:650}.primary{background:var(--accent);color:#fff;border:1px solid var(--accent)}.secondary{background:#fff;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.45;cursor:not-allowed}.calibration-progress{margin-top:12px;padding:10px 12px;background:#f7f8f9;border:1px solid var(--line);display:flex;justify-content:space-between;font-size:11px}.device-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.device{padding:15px;border:1px solid var(--line);background:#fff;text-align:left;cursor:pointer}.device span{display:block;font-size:13px;font-weight:650}.device strong{display:block;color:var(--muted);margin-top:4px;font-size:11px}.device:hover{border-color:#aebbc7}.ambient{margin-top:9px;border:1px solid var(--line);padding:9px 11px;display:flex;justify-content:space-between;font-size:10px}.ambient span{color:var(--muted)}.history{grid-column:1/-1}.events{display:flex;flex-direction:column;gap:6px;max-height:330px;overflow:auto}.event{padding:10px 12px;background:#f7f8f9;border-left:2px solid #b7c1cb;display:flex;justify-content:space-between;gap:12px;font-size:11px}.event time{color:#8b96a1;white-space:nowrap}.event.danger{border-left-color:var(--danger);background:var(--danger-soft)}.event.warning{border-left-color:var(--warning);background:var(--warning-soft)}.empty{color:#8b96a1;font-size:11px;padding:10px 0}@media(max-width:800px){.topbar{padding:12px 18px}.page{padding:22px 14px 40px}.caregiver-grid{grid-template-columns:1fr}.history{grid-column:auto}}@media(max-width:520px){.intro{flex-direction:column;align-items:stretch}.patient-chip{width:100%}.summary-grid{grid-template-columns:1fr}.summary-grid div{border-right:0;border-bottom:1px solid var(--line)}.device-grid{grid-template-columns:1fr}.topbar h1{font-size:17px}}
+.modal{position:fixed;inset:0;background:rgba(18,24,30,.38);display:grid;place-items:center;padding:20px;z-index:20}.modal[hidden]{display:none}.modal-card{width:min(760px,100%);max-height:80vh;overflow:auto;background:#fff;border:1px solid var(--line);padding:22px}.modal-head{display:flex;justify-content:space-between;align-items:start}.modal-head h3{margin:3px 0 0;font-size:20px}.close{border:1px solid var(--line);background:#fff;padding:8px 12px;cursor:pointer}.log-list{max-height:55vh;margin-top:12px}
+.automation-toggle{margin-top:10px;width:100%;text-align:left}
+.panel-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.compact{padding:7px 9px;font-size:10px}.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--danger);color:#fff;font-size:10px;font-weight:800}.notifications-panel{min-height:250px}.notification-list{max-height:285px}.event{align-items:center}.event-action{margin-left:auto;padding:5px 8px;border:1px solid var(--danger);background:#fff;color:var(--danger);font-size:9px;font-weight:700;cursor:pointer}.event-action:hover{background:var(--danger-soft)}.full-width{width:100%;margin-top:9px;text-align:left}.notifications-panel .panel-title{align-items:center}.notifications-panel .panel-title>div:first-child{align-items:center}.history .events{max-height:290px}@media(max-width:900px){.panel-actions{width:100%}.notifications-panel .panel-actions{width:auto}}@media(max-width:520px){.panel-actions{width:100%}.notifications-panel .panel-actions{width:100%}.compact{flex:1}}
+/* Dashboard layout: keep live view, communication, and patient status together. */
+.caregiver-grid{grid-template-columns:minmax(280px,1.15fr) minmax(300px,1.1fr) minmax(230px,.8fr);align-items:start}
+.live-feed-panel,.communication-status-panel,.patient-status-panel{min-height:360px}
+.caregiver-camera{position:relative;aspect-ratio:16/10;background:#171b20;border:1px solid #2c333b;overflow:hidden}
+.caregiver-camera img,.caregiver-camera video{width:100%;height:100%;display:block;object-fit:cover}.caregiver-camera [hidden]{display:none!important}
+.camera-note{display:flex;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid var(--line);border-top:0;font-size:10px;color:var(--muted)}
+.camera-note span:first-child{font-weight:700;color:var(--ink)}
+.camera-feed-error{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;background:#171b20;color:#fff;font-size:12px}
+.live-feed-panel .camera-feed-error[hidden]{display:none}
+.live-feed-panel{grid-column:auto}
+.communication-status-panel .large-message{min-height:150px}
+.patient-status-panel .check-row:last-child{border-bottom:0}
+.notifications-panel,.history{grid-column:1/-1}
+@media(max-width:1000px){
+  .caregiver-grid{grid-template-columns:1fr 1fr}
+  .live-feed-panel{grid-column:1}
+  .communication-status-panel{grid-column:2}
+  .patient-status-panel{grid-column:1/-1}
+}
+@media(max-width:700px){
+  .caregiver-grid{grid-template-columns:1fr}
+  .live-feed-panel,.communication-status-panel,.patient-status-panel,.notifications-panel,.history{grid-column:auto}
+  .live-feed-panel,.communication-status-panel,.patient-status-panel{min-height:auto}
+}
+
+/* Professional patient toolbar and modal controls. */
+.patient-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 20px;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 2px 8px rgba(31,41,51,.03)}
+.patient-toolbar-label{font-size:10px;font-weight:800;letter-spacing:1.4px;color:var(--muted);margin-right:2px}
+.patient-select{min-width:210px;padding:10px 34px 10px 12px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:inherit;font-size:12px;outline:none}
+.patient-select:focus,.modal-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(39,93,143,.10)}
+.toolbar-primary,.toolbar-secondary{padding:10px 14px;border-radius:7px}
+.modal-small{width:min(460px,100%);border-radius:12px;padding:26px;box-shadow:0 20px 60px rgba(18,24,30,.16)}
+.modal-copy{margin:7px 0 18px}
+.modal-label{display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:7px}
+.modal-input{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:13px;outline:none}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.modal-actions .primary,.modal-actions .secondary{border-radius:7px}
+.modal-error{margin:9px 0 0;padding:9px 10px;border-left:3px solid var(--danger);background:var(--danger-soft);color:#762020;font-size:11px}
+.success-mark{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#eef7f1;color:var(--success);font-weight:800;font-size:20px;margin-bottom:13px}
+.patient-id-box{margin-top:16px;padding:15px;border:1px dashed #b8c5d0;background:#f7f9fa;border-radius:8px}
+.patient-id-box span{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px}
+.patient-id-box strong{display:block;margin-top:5px;font-size:18px;letter-spacing:.5px;word-break:break-all}
+@media(max-width:520px){.patient-toolbar{align-items:stretch}.patient-select,.toolbar-primary,.toolbar-secondary{width:100%}.modal-actions{flex-direction:column}.modal-actions button{width:100%}}
+
+/* VIMAL Caregiver v2 — calmer, roomier dashboard */
+:root{--page:#f5f7f8;--line:#dfe6eb;--accent:#2d668f;--accent-soft:#edf5fa;--paper:#fff;--ink:#1e2933;--muted:#687783}
+body{background:radial-gradient(circle at top,#fbfcfd 0,#f5f7f8 48%,#eef2f4 100%)}
+.topbar{min-height:82px;padding:16px 42px;background:rgba(255,255,255,.94);backdrop-filter:blur(12px)}
+.brand-mark{width:46px;height:46px;border-radius:12px;background:#f7fafc}
+.topbar h1{font-size:22px;letter-spacing:-.02em}
+.page{max-width:1400px;padding:34px 34px 64px}
+.intro{padding:4px 2px 22px;margin-bottom:8px;align-items:center}
+.intro h2{font-size:34px;letter-spacing:-.025em}
+.intro p{font-size:14px;margin-top:6px}
+.patient-chip{min-width:230px;padding:14px 17px;border-radius:12px;box-shadow:0 5px 18px rgba(30,41,51,.04)}
+.caregiver-grid{gap:18px}
+.panel{padding:22px;border-radius:14px;box-shadow:0 6px 22px rgba(30,41,51,.045)}
+.panel-title{margin-bottom:18px}
+.panel h3{font-size:17px}
+.live-feed-panel,.communication-status-panel,.patient-status-panel{min-height:410px}
+.caregiver-camera{border-radius:12px}
+.large-message{min-height:170px;border-radius:12px;padding:24px;font-size:27px;line-height:1.22}
+.check-row{padding:14px 0}
+.notifications-panel{min-height:290px}
+.event{padding:13px 14px;border-radius:8px}
+.primary,.secondary,.device{border-radius:9px}
+.primary{min-height:44px}
+.calibration-progress{margin-top:14px;padding:13px 14px;border-radius:9px}
+.device-grid{gap:11px}
+.device{padding:17px}
+.ambient{margin-top:11px;padding:12px 13px;border-radius:9px}
+.automation-toggle{margin-top:11px;border-radius:9px}
+.history{min-height:260px}
+.alert{border-radius:10px;padding:14px 17px}
+.modal-card{border-radius:16px;box-shadow:0 24px 70px rgba(18,24,30,.18)}
+.patient-toolbar{padding:14px 16px;border-radius:12px;box-shadow:0 5px 18px rgba(30,41,51,.04)}
+.patient-select,.toolbar-primary,.toolbar-secondary{border-radius:9px}
+@media(max-width:1050px){.caregiver-grid{grid-template-columns:1fr 1fr}.patient-status-panel{grid-column:1/-1}}
+
+
+/* ---- additions for this single-file build ---- */
+[hidden]{display:none!important}
+#status-dot{width:8px;height:8px;border-radius:50%;background:var(--success);flex:none}
+#status-dot.bad{background:var(--danger)}
+.patient-chip small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+.primary,.secondary,.device{font-size:13px}
+.compact,.event-action{font-size:10px}
+.topbar-right{display:flex;align-items:center;gap:14px}
+.who{text-align:right}
+.who small{display:block;font-size:10px;letter-spacing:.12em;opacity:.65}
+.who strong{font-size:13px}
+.who div{font-size:11px;opacity:.65}
+.signout{padding:8px 12px;font-size:11px}
+.login-wrap{min-height:100vh;display:grid;place-items:center;padding:24px}
+.login-card{width:min(460px,100%);background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:30px;box-shadow:0 24px 70px rgba(18,24,30,.12)}
+.login-card h2{margin:6px 0 4px;font-size:24px;letter-spacing:-.02em}
+.login-card .modal-input{margin-bottom:10px}
+.login-card .modal-label{margin-top:4px}
+.login-actions{display:flex;gap:8px;margin-top:6px}
+.login-actions button{flex:1}
+.login-alt{width:100%;margin-top:8px}
+.settings{margin:12px 0 4px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#f9fafb}
+.settings summary{cursor:pointer;font-size:11px;font-weight:700;color:var(--muted)}
+.settings .modal-input{margin-top:4px}
+.p-wide{grid-column:span 2}
+.p-full{grid-column:1/-1}
+.stack{display:flex;flex-direction:column;gap:9px}
+.row-btns{display:flex;flex-wrap:wrap;gap:8px}
+.say-row{display:flex;gap:8px;margin-top:6px}
+.say-row .modal-input{flex:1}
+.sub-label{font-size:10px;font-weight:800;letter-spacing:1px;color:var(--muted);margin:14px 0 8px}
+.sub-label:first-of-type{margin-top:0}
+.danger-btn{border-color:var(--danger);color:var(--danger)}
+.cmd-table{width:100%;border-collapse:collapse;font-size:11px}
+.cmd-table th{text-align:left;color:var(--muted);font-size:9px;letter-spacing:1px;text-transform:uppercase;padding:6px 8px;border-bottom:1px solid var(--line)}
+.cmd-table td{padding:8px;border-bottom:1px solid var(--line)}
+.st-completed{color:var(--success);font-weight:700}.st-failed{color:var(--danger);font-weight:700}
+.st-pending,.st-processing{color:var(--warning);font-weight:700}
+.good{color:var(--success)}.warn{color:var(--warning)}.bad-t{color:var(--danger)}
+.alert.critical{animation:pulse 1.4s infinite;justify-content:space-between;align-items:center}
+.alert .grow{flex:1}
+.alert-ack{padding:8px 14px;border:1px solid var(--danger);background:#fff;color:var(--danger);font-weight:700;cursor:pointer;border-radius:8px}
+@keyframes pulse{50%{box-shadow:0 0 0 5px rgba(165,45,45,.18)}}
+@media(prefers-reduced-motion:reduce){.alert.critical{animation:none}}
+.alert span{margin-left:8px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:9px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
+#toast.show{opacity:.95}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.caregiver-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.communication-status-panel,.patient-status-panel,.panel{min-height:0}
+.communication-status-panel,.patient-status-panel{min-height:330px}
+@media(max-width:1050px){.caregiver-grid{grid-template-columns:1fr 1fr}.p-wide{grid-column:1/-1}.patient-status-panel{grid-column:auto}}
+@media(max-width:700px){.caregiver-grid{grid-template-columns:1fr}.p-wide,.p-full{grid-column:auto}.communication-status-panel,.patient-status-panel{min-height:0}.topbar-right .who{display:none}}
+.status-disclaimer{font-size:10px;color:var(--muted);margin-bottom:8px;font-style:italic}
+.muted-note{display:block;font-size:9px;color:var(--muted);margin-top:2px;font-weight:400}
+.mode-info-banner{display:flex;align-items:center;gap:10px;background:#f0f4f8;border:1px solid #d4e0eb;border-radius:8px;padding:9px 14px;margin-bottom:14px;font-size:11px;color:#334e68}
+.info-pill{background:#275d8f;color:#fff;font-size:9px;font-weight:800;letter-spacing:1px;padding:2px 7px;border-radius:4px;flex-shrink:0}
+.crit-time-badge{font-size:11px;background:rgba(165,45,45,.15);color:var(--danger);padding:2px 6px;border-radius:4px;margin-left:6px;font-weight:700}
+.message-meta{padding:8px 12px;background:#f7f9fa;border-left:4px solid var(--accent);border-bottom:1px solid var(--line);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+
+<!-- ============ Sign in ============ -->
+<section id="login" class="login-wrap">
+  <div class="login-card">
+    <div class="section-kicker">ET AAC</div>
+    <h2>Caregiver sign in</h2>
+    <p class="muted">Sign in to see your patient's status, alerts and controls.</p>
+
+    <label class="modal-label" for="cfg-email">Email</label>
+    <input id="cfg-email" class="modal-input" type="email" autocomplete="username" placeholder="you@example.com">
+    <label class="modal-label" for="cfg-pass">Password</label>
+    <input id="cfg-pass" class="modal-input" type="password" autocomplete="current-password" placeholder="Password">
+
+    <details class="settings">
+      <summary>Connection settings</summary>
+      <label class="modal-label" for="cfg-pid" style="margin-top:10px">Patient ID</label>
+      <input id="cfg-pid" class="modal-input" value="patient-001" autocomplete="off">
+      <label class="modal-label" for="cfg-url" style="margin-top:8px">Database URL</label>
+      <input id="cfg-url" class="modal-input" value="https://vimal-aac-system-default-rtdb.firebaseio.com" autocomplete="off">
+      <label class="modal-label" for="cfg-key" style="margin-top:8px">Firebase web API key</label>
+      <input id="cfg-key" class="modal-input" value="AIzaSyBMAiCu4Xw5phek1kSDKMdkfdMli9QFtcc" autocomplete="off">
+    </details>
+
+    <div class="login-actions">
+      <button class="primary" id="btn-login" type="button">Sign in</button>
+      <button class="secondary" id="btn-register" type="button">Create account</button>
+    </div>
+    <button class="secondary login-alt" id="btn-anon" type="button" title="Demo only: anyone with this page can send commands if your database rules allow anonymous users">Continue anonymously (demo)</button>
+    <p id="err" class="modal-error" role="alert" hidden></p>
+  </div>
+</section>
+
+<!-- ============ Dashboard ============ -->
+<div id="app" hidden>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">AAC</div>
+    <div><div class="eyebrow">ET AAC</div><h1>Caregiver console</h1></div>
+  </div>
+  <div class="topbar-right system-state">
+    <div class="who"><small>CAREGIVER</small><strong id="caregiver-name">—</strong><div id="caregiver-email">—</div></div>
+    <span id="status-dot" class="bad"></span><span id="connection">Connecting to Firebase...</span>
+    <button class="secondary signout" id="btn-out" type="button">Sign out</button>
+  </div>
+</header>
+
+<main class="page">
+  <section class="intro">
+    <div>
+      <div class="section-kicker" id="patient-kicker">PATIENT</div>
+      <h2>Support at a glance</h2>
+      <p>Communication, alerts, setup and room controls in one place.</p>
+    </div>
+    <div class="patient-chip"><span>Patient</span><strong id="patient-name">Patient</strong><small id="patient-id">—</small></div>
+  </section>
+
+  <div class="mode-info-banner">
+    <span class="info-pill">EVENT-DRIVEN MONITOR</span>
+    <span>Real-time monitoring via Firebase listeners. No periodic heartbeat timers. System and hardware statuses reflect last reported values from actual application events.</span>
+  </div>
+
+  <section id="critical-alert" class="alert critical" role="alert" aria-live="assertive" hidden>
+    <div class="grow">
+      <div><strong id="crit-title">EMERGENCY SOS ALERT</strong> <span id="crit-time" class="crit-time-badge"></span></div>
+      <div id="crit-msg">The patient activated the emergency SOS alert.</div>
+    </div>
+    <button class="alert-ack" id="btn-ack-banner" type="button">Acknowledge SOS</button>
+  </section>
+  <section id="patient-warning" class="alert" role="status" hidden></section>
+  <section id="system-warning" class="alert" role="status" hidden></section>
+
+  <div class="caregiver-grid">
+    <section class="panel communication-status-panel p-wide">
+      <div class="panel-title">
+        <div><span class="number">01</span><h3>Communication</h3></div>
+        <span class="instruction">PATIENT (LAST REPORTED)</span>
+      </div>
+      <div class="large-message" id="message">Waiting for patient communication...</div>
+      <div class="message-meta">
+        <span>Latest message recorded: <strong id="msg-time">—</strong></span>
+      </div>
+      <div class="summary-grid">
+        <div><span>Current selection</span><strong id="selection">—</strong></div>
+        <div><span>Gaze direction</span><strong id="direction">—</strong></div>
+        <div><span>Last recorded update</span><strong id="updated">—</strong></div>
+      </div>
+    </section>
+
+    <section class="panel patient-status-panel">
+      <div class="panel-title">
+        <div><span class="number">02</span><h3>Patient &amp; system status</h3></div>
+        <span class="instruction">LAST REPORTED</span>
+      </div>
+      <div class="status-disclaimer">Values reflect last reported event data (no periodic heartbeat).</div>
+      <div class="check-row"><span>Camera status</span><strong id="camera">Checking</strong></div>
+      <div class="check-row"><span>Face detection</span><strong id="face">Checking</strong></div>
+      <div class="check-row"><span>Patient position</span><strong id="position">Checking</strong></div>
+      <div class="check-row"><span>Eye-tracking status</span><strong id="tracking">Checking</strong></div>
+      <div class="check-row"><span>Gaze calibration</span><strong id="calibration">Checking</strong></div>
+      <div class="check-row"><span>Pointer calibration</span><strong id="pointer-cal">Checking</strong></div>
+      <div class="check-row"><span>ESP32 connection</span><strong id="esp32-status">Checking</strong></div>
+      <div class="check-row"><span>Hardware mode</span><strong id="hardware">—</strong></div>
+      <div class="check-row"><span>Voice output</span><strong id="voice-status">Checking</strong></div>
+      <div class="check-row"><span>Last recorded update</span><strong id="last-update-time">—</strong></div>
+    </section>
+
+    <section class="panel notifications-panel p-full">
+      <div class="panel-title">
+        <div><span class="number">03</span><h3>Notifications</h3><span id="notification-count" class="badge">0</span></div>
+        <div class="panel-actions">
+          <button class="secondary compact" id="btn-read" type="button">Mark read</button>
+          <button class="secondary compact" id="browser-alerts" type="button">Enable browser alerts</button>
+        </div>
+      </div>
+      <div id="notifications" class="events notification-list"><div class="empty">No priority notifications.</div></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <div><span class="number">04</span><h3>Patient setup</h3></div>
+        <span class="instruction">CAREGIVER</span>
+      </div>
+      <p class="muted">The caregiver starts calibration here; the patient performs it on the patient terminal.</p>
+      <div class="row-btns">
+        <button class="primary" id="start" type="button">Start calibration</button>
+        <button class="secondary" id="cancel" type="button" disabled>Cancel</button>
+      </div>
+      <div class="calibration-progress"><span id="cal-step">Ready</span><strong id="cal-count">0 / 25</strong></div>
+      <div class="row-btns" style="margin-top:12px">
+        <button class="secondary" id="btn-pointer" type="button">Calibrate pointer</button>
+        <button class="secondary danger-btn" id="btn-reset" type="button">Reset profile</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <div><span class="number">05</span><h3>Room controls</h3></div>
+        <span class="instruction">LAST REPORTED</span>
+      </div>
+      <div class="device-grid">
+        <button class="device" id="btn-light" type="button"><span>Room light</span><strong id="lights">OFF</strong><small class="muted-note">Last reported state</small></button>
+        <button class="device" id="btn-fan" type="button"><span>Fan</span><strong id="fan">OFF</strong><small class="muted-note">Last reported state</small></button>
+      </div>
+      <div class="ambient"><span>Ambient light (LDR)</span><strong id="ambient">—</strong></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <div><span class="number">06</span><h3>Voice &amp; SOS</h3></div>
+        <span class="instruction">PATIENT TERMINAL</span>
+      </div>
+      <div class="check-row"><span>Last spoken phrase</span><strong id="voice-last">—</strong></div>
+      <div class="sub-label">SAY SOMETHING ON THE PATIENT'S DEVICE</div>
+      <div class="say-row">
+        <input id="say" class="modal-input" maxlength="200" placeholder="Type a short message" aria-label="Message to speak">
+        <button class="primary" id="btn-say" type="button">Speak</button>
+      </div>
+      <div class="row-btns" style="margin-top:12px">
+        <button class="secondary" id="btn-test" type="button">Test voice</button>
+        <button class="secondary" id="btn-ack" type="button">Acknowledge SOS</button>
+      </div>
+      <p id="voice-result" class="muted"></p>
+    </section>
+
+    <section class="panel history p-full">
+      <div class="panel-title">
+        <div><span class="number">07</span><h3>Patient activity</h3></div>
+        <div class="panel-actions"><button class="secondary compact" id="btn-log" type="button">View full log</button></div>
+      </div>
+      <p class="muted">Patient requests, smart-home actions, SOS events, warnings and setup events are recorded here.</p>
+      <div id="events" class="events"><div class="empty">Waiting for activity.</div></div>
+    </section>
+
+    <section class="panel p-full">
+      <div class="panel-title">
+        <div><span class="number">08</span><h3>Recent commands</h3></div>
+        <span class="instruction">DELIVERY</span>
+      </div>
+      <div id="cmds"><div class="empty">No commands yet.</div></div>
+    </section>
+  </div>
+
+  <div id="activity-modal" class="modal" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <div><div class="section-kicker">PATIENT RECORD</div><h3>Activity log</h3></div>
+        <button class="close" id="btn-log-close" type="button">Close</button>
+      </div>
+      <p class="muted" id="patient-record-copy">Latest Firebase activity records.</p>
+      <div id="activity-list" class="events log-list"></div>
+    </div>
+  </div>
+</main>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+const CAL_SAMPLES = 25;
+let cfg = null, auth = {idToken:"", refresh:"", exp:0, email:"", anon:false};
+let statusListener = null, eventsListener = null, commandsListener = null;
+let sseStatus = null, sseEvents = null, sseCommands = null;
+let currentStatus = null, currentEventsMap = {}, currentCommandsMap = {};
+let events = [], knownEvents = new Set(), firstSync = true, calActive = false;
+let lastRead = Number(LS.get("et_notification_read") || 0);
+let soundCtx = null, sosTimer = null;
+
+/* ---------- helpers ---------- */
+function el(tag, props, ...kids){
+  const n = document.createElement(tag);
+  for (const [k,v] of Object.entries(props || {})){
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const c of kids) n.append(c);
+  return n;
+}
+function text(id, v){ const n = $(id); if (n) n.textContent = v; }
+function toast(msg){
+  const t = $("toast"); if (!t) return;
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2600);
+}
+function fmtTime(sec){
+  return sec ? new Date(sec * 1000).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}) : "—";
+}
+function setState(id, value, cls){ const n = $(id); if (n){ n.textContent = value; n.className = cls || ""; } }
+
+/* ---------- Firebase Auth (REST, no SDK required) ---------- */
+async function authCall(url, body, asForm){
+  const r = await fetch(url, {
+    method: "POST",
+    headers: {"Content-Type": asForm ? "application/x-www-form-urlencoded" : "application/json"},
+    body: asForm ? new URLSearchParams(body).toString() : JSON.stringify(body)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((d.error && d.error.message) || ("HTTP " + r.status));
+  return d;
+}
+function keepToken(d){
+  auth.idToken = d.idToken || d.id_token;
+  auth.refresh = d.refreshToken || d.refresh_token || auth.refresh;
+  auth.exp = Date.now() + Math.max(parseInt(d.expiresIn || d.expires_in || "3600", 10) - 120, 60) * 1000;
+  if (d.email) auth.email = d.email;
+}
+async function signIn(mode, email, pw){
+  const k = encodeURIComponent(cfg.key), root = "https://identitytoolkit.googleapis.com/v1/accounts:";
+  auth.anon = mode === "anonymous";
+  if (mode === "password") keepToken(await authCall(root + "signInWithPassword?key=" + k, {email, password: pw, returnSecureToken: true}));
+  else if (mode === "register") keepToken(await authCall(root + "signUp?key=" + k, {email, password: pw, returnSecureToken: true}));
+  else keepToken(await authCall(root + "signUp?key=" + k, {returnSecureToken: true}));
+}
+async function token(){
+  if (auth.idToken && Date.now() < auth.exp) return auth.idToken;
+  if (auth.refresh){
+    keepToken(await authCall("https://securetoken.googleapis.com/v1/token?key=" + encodeURIComponent(cfg.key),
+      {grant_type: "refresh_token", refresh_token: auth.refresh}, true));
+    return auth.idToken;
+  }
+  throw new Error("Not signed in");
+}
+
+/* ---------- Realtime Database REST API (for commands & fallback) ---------- */
+async function db(method, path, body, query){
+  const t = await token();
+  const qs = new URLSearchParams(Object.assign({auth: t}, query || {}));
+  const r = await fetch(`${cfg.url}/${path}.json?${qs}`, {
+    method,
+    headers: body === undefined ? {} : {"Content-Type": "application/json"},
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  if (r.status === 401 || r.status === 403){ auth.exp = 0; throw new Error("Access denied (check sign-in and database rules)"); }
+  if (!r.ok) throw new Error("Database error HTTP " + r.status);
+  return r.json();
+}
+const base = () => `patients/${encodeURIComponent(cfg.pid)}`;
+
+/* ---------- commands (same format aac_system.py consumes) ---------- */
+async function send(type, payload, label){
+  try{
+    await db("POST", base() + "/commands", {
+      type, payload: payload || {}, state: "pending", by: "caregiver-web", created: Date.now() / 1000
+    });
+    toast((label || type) + " sent");
+    // Real-time listener automatically receives the command document update; no polling timer
+    return true;
+  }catch(e){ toast("Could not send: " + e.message); return false; }
+}
+
+/* ---------- Real-Time Listeners (No Heartbeat Polling) ---------- */
+function setupRealtimeListeners(){
+  detachListeners();
+  $("status-dot").classList.add("bad");
+  text("connection", "Connecting to Firebase...");
+
+  // Try official Firebase SDK if available
+  if (window.firebase && typeof firebase.initializeApp === "function"){
+    try{
+      setupSdkListeners();
+      return;
+    }catch(err){
+      console.warn("Firebase SDK init failed, falling back to SSE stream:", err);
+    }
+  }
+  // Fallback to native EventSource SSE stream
+  setupSseListeners();
+}
+
+function setupSdkListeners(){
+  let app = (firebase.apps && firebase.apps.length) ? firebase.apps[0] : null;
+  if (!app){
+    app = firebase.initializeApp({
+      apiKey: cfg.key,
+      databaseURL: cfg.url
+    });
+  }
+  const database = firebase.database();
+
+  // Monitor connection to Firebase server
+  database.ref(".info/connected").on("value", snap => {
+    const connected = !!snap.val();
+    $("status-dot").classList.toggle("bad", !connected);
+    text("connection", connected ? "Firebase: Real-time listener active" : "Firebase: Reconnecting");
+  });
+
+  // Real-time listener: status
+  const sRef = database.ref(base() + "/status");
+  const onStatus = sRef.on("value", snap => {
+    currentStatus = snap.val();
+    renderStatus(currentStatus);
+  }, err => {
+    console.warn("Status listener error:", err);
+    $("status-dot").classList.add("bad");
+    text("connection", "Firebase error: " + err.message);
+  });
+  statusListener = () => sRef.off("value", onStatus);
+
+  // Real-time listener: events
+  const eRef = database.ref(base() + "/events").limitToLast(100);
+  const onEvents = eRef.on("value", snap => {
+    currentEventsMap = snap.val() || {};
+    handleEvents(currentEventsMap);
+  }, err => {
+    console.warn("Events listener error:", err);
+  });
+  eventsListener = () => eRef.off("value", onEvents);
+
+  // Real-time listener: commands
+  const cRef = database.ref(base() + "/commands").limitToLast(12);
+  const onCommands = cRef.on("value", snap => {
+    currentCommandsMap = snap.val() || {};
+    renderCommands(currentCommandsMap);
+  }, err => {
+    console.warn("Commands listener error:", err);
+  });
+  commandsListener = () => cRef.off("value", onCommands);
+}
+
+async function setupSseListeners(){
+  try{
+    const t = await token();
+    // One-time initial fetch
+    const [initStatus, initEvs, initCmds] = await Promise.all([
+      db("GET", base() + "/status").catch(() => null),
+      db("GET", base() + "/events", undefined, {orderBy: '"$key"', limitToLast: "100"}).catch(() => ({})),
+      db("GET", base() + "/commands", undefined, {orderBy: '"$key"', limitToLast: "12"}).catch(() => ({}))
+    ]);
+    currentStatus = initStatus;
+    currentEventsMap = initEvs || {};
+    currentCommandsMap = initCmds || {};
+    renderStatus(currentStatus);
+    handleEvents(currentEventsMap);
+    renderCommands(currentCommandsMap);
+
+    const qs = t ? `?auth=${encodeURIComponent(t)}` : "";
+    sseStatus = new EventSource(`${cfg.url}/${base()}/status.json${qs}`);
+    sseStatus.onopen = () => {
+      $("status-dot").classList.remove("bad");
+      text("connection", "Firebase: Real-time listener active");
+    };
+    sseStatus.onerror = () => {
+      $("status-dot").classList.add("bad");
+      text("connection", "Firebase: Reconnecting stream");
+    };
+    sseStatus.addEventListener("put", e => {
+      try{
+        const payload = JSON.parse(e.data);
+        if (!payload) return;
+        if (payload.path === "/") currentStatus = payload.data;
+        else if (payload.path){
+          currentStatus = currentStatus || {};
+          currentStatus[payload.path.replace(/^\//, "")] = payload.data;
+        }
+        renderStatus(currentStatus);
+      }catch(err){}
+    });
+    sseStatus.addEventListener("patch", e => {
+      try{
+        const payload = JSON.parse(e.data);
+        if (payload && payload.data){
+          currentStatus = Object.assign({}, currentStatus || {}, payload.data);
+          renderStatus(currentStatus);
+        }
+      }catch(err){}
+    });
+
+    sseEvents = new EventSource(`${cfg.url}/${base()}/events.json${qs}`);
+    sseEvents.addEventListener("put", e => {
+      try{
+        const payload = JSON.parse(e.data);
+        if (!payload) return;
+        if (payload.path === "/") currentEventsMap = payload.data || {};
+        else if (payload.path && payload.data) currentEventsMap[payload.path.replace(/^\//, "")] = payload.data;
+        handleEvents(currentEventsMap);
+      }catch(err){}
+    });
+    sseEvents.addEventListener("patch", e => {
+      try{
+        const payload = JSON.parse(e.data);
+        if (payload && payload.data){
+          Object.assign(currentEventsMap, payload.data);
+          handleEvents(currentEventsMap);
+        }
+      }catch(err){}
+    });
+
+    sseCommands = new EventSource(`${cfg.url}/${base()}/commands.json${qs}`);
+    sseCommands.addEventListener("put", e => {
+      try{
+        const payload = JSON.parse(e.data);
+        if (!payload) return;
+        if (payload.path === "/") currentCommandsMap = payload.data || {};
+        else if (payload.path && payload.data) currentCommandsMap[payload.path.replace(/^\//, "")] = payload.data;
+        renderCommands(currentCommandsMap);
+      }catch(err){}
+    });
+    sseCommands.addEventListener("patch", e => {
+      try{
+        const payload = JSON.parse(e.data);
+        if (payload && payload.data){
+          Object.assign(currentCommandsMap, payload.data);
+          renderCommands(currentCommandsMap);
+        }
+      }catch(err){}
+    });
+  }catch(err){
+    $("status-dot").classList.add("bad");
+    text("connection", "Firebase error: " + err.message);
+  }
+}
+
+function detachListeners(){
+  if (statusListener){ try{ statusListener(); }catch(e){} statusListener = null; }
+  if (eventsListener){ try{ eventsListener(); }catch(e){} eventsListener = null; }
+  if (commandsListener){ try{ commandsListener(); }catch(e){} commandsListener = null; }
+  if (sseStatus){ try{ sseStatus.close(); }catch(e){} sseStatus = null; }
+  if (sseEvents){ try{ sseEvents.close(); }catch(e){} sseEvents = null; }
+  if (sseCommands){ try{ sseCommands.close(); }catch(e){} sseCommands = null; }
+}
+
+/* ---------- status display (last reported values, no heartbeat) ---------- */
+function renderStatus(s){
+  if (!s){
+    text("patient-name", "Patient");
+    text("patient-id", cfg ? cfg.pid : "—");
+    text("patient-kicker", cfg ? String(cfg.pid).toUpperCase() : "PATIENT");
+    text("patient-record-copy", "No Firebase status recorded yet.");
+    text("message", "No communication recorded yet");
+    text("msg-time", "—");
+    text("selection", "—");
+    text("direction", "—");
+    text("updated", "—");
+    text("last-update-time", "—");
+    setState("camera", "Unknown", "");
+    setState("face", "Unknown", "");
+    setState("position", "Unknown", "");
+    setState("tracking", "Unknown", "");
+    setState("calibration", "Unknown", "");
+    setState("pointer-cal", "Unknown", "");
+    setState("esp32-status", "Unknown", "");
+    text("hardware", "Unknown");
+    setState("voice-status", "Unknown", "");
+    text("voice-last", "—");
+    text("lights", "Unknown");
+    text("fan", "Unknown");
+    text("ambient", "—");
+    sosAlertOn(false);
+    showAlert("patient-warning", null);
+    showAlert("system-warning", null);
+    return;
+  }
+
+  const pname = s.patient_name || "Patient";
+  const pid = s.patient_id || (cfg ? cfg.pid : "—");
+  text("patient-name", pname);
+  text("patient-id", pid);
+  text("patient-kicker", String(pid).toUpperCase());
+  text("patient-record-copy", "Latest Firebase activity records for " + pname + ".");
+
+  // Latest patient message & timestamps
+  const lastMsg = s.patient_request || s.last_message || "No communication recorded yet";
+  text("message", lastMsg);
+  const msgTime = s.patient_request_ts ? fmtTime(s.patient_request_ts) : (s.ts ? fmtTime(s.ts) : "—");
+  text("msg-time", msgTime);
+
+  // Selection & Gaze (Last reported)
+  text("selection", s.active_option ? (s.active_option + " (Last reported)") : "—");
+  text("direction", (s.gaze && s.gaze !== "NONE") ? (String(s.gaze).toUpperCase() + " (Last reported)") : "—");
+
+  // Last recorded update time
+  const recTime = fmtTime(s.last_recorded_ts || s.ts);
+  text("updated", recTime);
+  text("last-update-time", recTime);
+
+  // Camera status (distinguishing last reported status vs live)
+  if (s.camera_error) setState("camera", "Error: " + s.camera_error + " (Last reported)", "bad-t");
+  else if (s.camera_ok === true) setState("camera", "Ready (Last reported)", "good");
+  else if (s.camera_ok === false) setState("camera", "Unavailable (Last reported)", "warn");
+  else setState("camera", "Unknown", "");
+
+  // Eye-tracking & Face detection statuses
+  if (s.face_detected === true) setState("face", "Detected (Last reported)", "good");
+  else if (s.face_detected === false) setState("face", "Not detected (Last reported)", "warn");
+  else setState("face", "Unknown", "");
+
+  if (s.face_centered === true) setState("position", "Good (Last reported)", "good");
+  else if (s.face_centered === false) setState("position", "Reposition patient (Last reported)", "warn");
+  else setState("position", "Unknown", "");
+
+  if (s.tracking_quality === true) setState("tracking", "Good (Last reported)", "good");
+  else if (s.tracking_quality === false) setState("tracking", "Adjust patient gaze (Last reported)", "warn");
+  else setState("tracking", "Unknown", "");
+
+  // Calibration status
+  if (s.calibration_active) setState("calibration", "In progress (Last reported)", "warn");
+  else if (s.calibrated === true) setState("calibration", "Ready (Last reported)", "good");
+  else if (s.calibrated === false) setState("calibration", "Required (Last reported)", "warn");
+  else setState("calibration", "Unknown", "");
+
+  if (s.screen_calibrated === true) setState("pointer-cal", "Ready (Last reported)", "good");
+  else if (s.screen_calibrated === false) setState("pointer-cal", "Not done (Last reported)", "");
+  else setState("pointer-cal", "Unknown", "");
+
+  // ESP32 connection status
+  const esp = s.esp32_status || (s.devices && (s.devices.esp32_reachable === true ? "connected" : (s.devices.esp32_reachable === false ? "unreachable" : null))) || (s.devices && s.devices.simulated ? "simulated" : null);
+  if (esp === "connected") setState("esp32-status", "Connected (Last reported)", "good");
+  else if (esp === "unreachable") setState("esp32-status", "Unreachable (Last reported)", "bad-t");
+  else if (esp === "simulation" || esp === "simulated") setState("esp32-status", "Simulated (Last reported)", "");
+  else setState("esp32-status", "Unknown", "");
+
+  // Hardware mode
+  text("hardware", s.hardware_mode ? (s.hardware_mode + " (Last reported)") : "—");
+
+  // Voice output status
+  if (s.tts_ok === true) setState("voice-status", "Ready (Last reported)", "good");
+  else if (s.tts_ok === false) setState("voice-status", "Text only (Last reported)", "warn");
+  else setState("voice-status", "Unknown", "");
+  text("voice-last", (s.voice && s.voice.last_text) || s.last_message || "—");
+
+  // Smart-home appliances (Last reported)
+  const d = s.devices || {};
+  const lightKnown = d.light !== undefined;
+  const fanKnown = d.fan !== undefined;
+  const lightOn = d.light === "on";
+  const fanOn = d.fan === "on";
+  text("lights", lightKnown ? (lightOn ? "ON" : "OFF") : "Unknown");
+  text("fan", fanKnown ? (fanOn ? "ON" : "OFF") : "Unknown");
+  $("btn-light").dataset.next = lightOn ? "light_off" : "light_on";
+  $("btn-fan").dataset.next = fanOn ? "fan_off" : "fan_on";
+  text("ambient", d.ldr == null ? "—" : Math.round(d.ldr / 4095 * 100) + "% (Last reported)");
+
+  // Calibration progress
+  calActive = !!s.calibration_active;
+  const step = String(s.calibration_step || "");
+  const counts = s.calibration_counts || {};
+  text("cal-step", calActive ? "Look " + step : (s.calibration_state === "COMPLETE" ? "Complete (Last reported)" : "Ready"));
+  text("cal-count", calActive ? (counts[step] || 0) + " / " + CAL_SAMPLES : "0 / " + CAL_SAMPLES);
+  $("start").disabled = calActive;
+  $("cancel").disabled = !calActive;
+
+  // Alerts & SOS
+  const pa = s.patient_alert, sa = s.system_alert;
+  const crit = !!(s.sos_pending || (pa && (pa.level === "critical" || pa.level === "danger")));
+  const cb = $("critical-alert");
+  cb.hidden = !crit;
+  if (crit){
+    const sosTime = s.sos_ts ? fmtTime(s.sos_ts) : (s.ts ? fmtTime(s.ts) : "");
+    text("crit-title", (pa && pa.title) || "EMERGENCY SOS ALERT");
+    text("crit-time", sosTime ? `[Triggered at ${sosTime}]` : "");
+    text("crit-msg", (pa && pa.message) || "The patient activated the emergency SOS alert. Immediate assistance required.");
+    sosAlertOn(true);
+  } else {
+    sosAlertOn(false);
+  }
+  showAlert("patient-warning", pa && !crit ? pa : null);
+  showAlert("system-warning", sa || null);
+}
+function showAlert(id, a){
+  const n = $(id);
+  if (!a){ n.hidden = true; return; }
+  n.hidden = false;
+  n.className = "alert" + (a.level === "critical" ? " critical" : "");
+  n.replaceChildren(el("strong", {text: a.title || ""}), el("span", {text: a.message || ""}));
+}
+
+/* ---------- events / notifications ---------- */
+const isPriority = e => ["warning", "danger", "critical"].includes(String(e.level || "info"));
+const isSos = e => e.type === "sos" || /^EMERGENCY SOS/i.test(e.message || "");
+
+function handleEvents(map){
+  events = Object.entries(map).map(([id, v]) => v && typeof v === "object" ? {
+      id,
+      message: v.text || v.message || "",
+      level: v.level || "info",
+      type: v.type || "",
+      t: v.ts || (v.createdAt ? v.createdAt / 1000 : 0)
+    } : null).filter(Boolean).sort((a, b) => b.t - a.t);
+
+  if (firstSync){
+    events.forEach(e => knownEvents.add(e.id));
+    firstSync = false;
+  } else {
+    events.filter(isPriority).forEach(e => {
+      if (!knownEvents.has(e.id)){ knownEvents.add(e.id); browserNotify(e); }
+    });
+    events.forEach(e => knownEvents.add(e.id));
+  }
+  renderActivity(); renderNotifications();
+}
+function eventRow(e){
+  const row = el("div", {class: "event " + e.level}, el("span", {text: e.message}), el("time", {text: fmtTime(e.t)}));
+  if (isSos(e)){
+    const b = el("button", {class: "event-action", type: "button", text: "Acknowledge"});
+    b.addEventListener("click", ackSos);
+    row.append(b);
+  }
+  return row;
+}
+function renderActivity(){
+  const box = $("events");
+  if (!events.length){ box.replaceChildren(el("div", {class: "empty", text: "No activity recorded."})); return; }
+  box.replaceChildren(...events.slice(0, 12).map(eventRow));
+}
+function renderNotifications(){
+  const important = events.filter(isPriority).slice(0, 10);
+  text("notification-count", String(important.filter(e => e.t > lastRead).length));
+  const box = $("notifications");
+  if (!important.length){ box.replaceChildren(el("div", {class: "empty", text: "No priority notifications."})); return; }
+  box.replaceChildren(...important.map(eventRow));
+}
+function markRead(){
+  const newest = events.filter(isPriority).reduce((m, e) => Math.max(m, e.t), 0);
+  if (newest) lastRead = newest;
+  LS.set("et_notification_read", String(lastRead));
+  renderNotifications();
+}
+async function enableBrowserAlerts(){
+  try{
+    soundCtx = soundCtx || new (window.AudioContext || window.webkitAudioContext)();
+    await soundCtx.resume();
+  }catch(e){}
+  if (!("Notification" in window)){ toast("Browser alerts are not supported"); return; }
+  const p = await Notification.requestPermission();
+  text("browser-alerts", p === "granted" ? "Browser alerts enabled" : "Browser alerts unavailable");
+}
+function browserNotify(e){
+  if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState === "visible") return;
+  try{ new Notification("ET AAC — Patient alert", {body: e.message || "Patient activity needs attention."}); }catch(err){}
+}
+
+/* ---------- SOS sound ---------- */
+function beep(){
+  if (!soundCtx || soundCtx.state !== "running") return;
+  try{
+    const o = soundCtx.createOscillator(), g = soundCtx.gain || soundCtx.createGain();
+    o.type = "square"; o.frequency.value = 880; g.gain.value = 0.12;
+    o.connect(g); g.connect(soundCtx.destination); o.start(); o.stop(soundCtx.currentTime + 0.35);
+  }catch(e){}
+}
+function sosAlertOn(on){
+  if (on && !sosTimer){ document.title = "SOS — ET AAC caregiver"; beep(); sosTimer = setInterval(beep, 3000); }
+  if (!on && sosTimer){ clearInterval(sosTimer); sosTimer = null; document.title = "ET AAC — Caregiver"; }
+}
+
+/* ---------- commands table ---------- */
+function renderCommands(map){
+  const list = Object.entries(map).map(([k, v]) => Object.assign({k}, v))
+    .filter(c => c && typeof c === "object").sort((a, b) => (b.created || 0) - (a.created || 0));
+  const box = $("cmds");
+  if (!list.length){ box.replaceChildren(el("div", {class: "empty", text: "No commands yet."})); return; }
+  const tb = el("tbody");
+  for (const c of list){
+    tb.append(el("tr", {},
+      el("td", {text: fmtTime(c.updated || c.created)}),
+      el("td", {text: c.type || "—"}),
+      el("td", {class: "st-" + (c.state || ""), text: c.state || "—"}),
+      el("td", {text: c.result || ""})));
+  }
+  box.replaceChildren(el("table", {class: "cmd-table"},
+    el("thead", {}, el("tr", {}, ...["Time", "Command", "State", "Result"].map(h => el("th", {text: h})))), tb));
+}
+
+/* ---------- actions ---------- */
+const ackSos = () => send("sos_acknowledge", {}, "SOS acknowledgement");
+function say(){
+  const t = $("say").value.trim();
+  if (!t) return;
+  send("speak", {text: t.slice(0, 200)}, "Message").then(ok => { if (ok) $("say").value = ""; });
+}
+async function startCalibration(){
+  const b = $("start"); b.disabled = true; b.textContent = "Starting…";
+  await send("calibrate", {}, "Calibration");
+  b.textContent = "Start calibration"; b.disabled = calActive;
+}
+function openLog(){
+  const box = $("activity-list");
+  box.replaceChildren(...(events.length ? events.map(eventRow) : [el("div", {class: "empty", text: "No activity recorded."})]));
+  $("activity-modal").hidden = false;
+}
+
+$("start").onclick = startCalibration;
+$("cancel").onclick = () => send("cancel_calibration", {}, "Cancel");
+$("btn-pointer").onclick = () => send("calibrate_screen", {}, "Pointer calibration");
+$("btn-reset").onclick = () => { if (confirm("Delete the saved calibration profile? The patient must calibrate again.")) send("reset_calibration", {}, "Reset"); };
+$("btn-light").onclick = e => send(e.currentTarget.dataset.next || "light_on", {}, "Room light");
+$("btn-fan").onclick = e => send(e.currentTarget.dataset.next || "fan_on", {}, "Fan");
+$("btn-ack").onclick = ackSos;
+$("btn-ack-banner").onclick = ackSos;
+$("btn-test").onclick = async () => {
+  text("voice-result", "Sending test phrase…");
+  const ok = await send("speak", {text: "Voice output is working."}, "Voice test");
+  text("voice-result", ok ? "Test phrase sent — the result appears in the activity list." : "Voice test could not be sent.");
+};
+$("btn-say").onclick = say;
+$("say").addEventListener("keydown", e => { if (e.key === "Enter") say(); });
+$("btn-read").onclick = markRead;
+$("browser-alerts").onclick = enableBrowserAlerts;
+$("btn-log").onclick = openLog;
+$("btn-log-close").onclick = () => { $("activity-modal").hidden = true; };
+$("activity-modal").addEventListener("click", e => { if (e.target === $("activity-modal")) $("activity-modal").hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("activity-modal").hidden = true; });
+
+/* ---------- sign in / out ---------- */
+function showError(m){ const n = $("err"); n.hidden = !m; n.textContent = m || ""; }
+function friendly(m){
+  m = String(m || "");
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Cannot reach Google. Check your internet connection and turn off ad blockers or VPN.";
+  if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(m)) return "Email or password is incorrect.";
+  if (/EMAIL_EXISTS/.test(m)) return "An account already exists with this email. Use Sign in instead.";
+  if (/WEAK_PASSWORD/.test(m)) return "Password is too weak. Use at least 6 characters.";
+  if (/MISSING_PASSWORD|MISSING_EMAIL/.test(m)) return "Enter your email and password.";
+  if (/TOO_MANY_ATTEMPTS/.test(m)) return "Too many attempts. Wait a moment and try again.";
+  if (/ADMIN_ONLY|OPERATION_NOT_ALLOWED/.test(m)) return "This sign-in method is not enabled in Firebase Authentication.";
+  return "Sign-in failed: " + m;
+}
+function enterApp(){
+  $("login").hidden = true; $("app").hidden = false;
+  text("caregiver-name", auth.anon ? "Demo caregiver" : (auth.email ? auth.email.split("@")[0] : "Caregiver"));
+  text("caregiver-email", auth.anon ? "Anonymous session" : (auth.email || "—"));
+  firstSync = true; events = []; knownEvents = new Set();
+  setupRealtimeListeners();
+}
+function readConfig(){
+  return {
+    url: $("cfg-url").value.trim().replace(/\/+$/, ""),
+    key: $("cfg-key").value.trim(),
+    pid: $("cfg-pid").value.trim() || "patient-001"
+  };
+}
+async function connect(mode){
+  showError("");
+  cfg = readConfig();
+  const email = $("cfg-email").value.trim(), pw = $("cfg-pass").value;
+  if (!/^https:\/\/.+/.test(cfg.url) || !cfg.key){ showError("Open Connection settings and enter the database URL and API key."); return; }
+  if (mode !== "anonymous" && (!email || !pw)){ showError("Enter your email and password."); return; }
+  const buttons = document.querySelectorAll("#login button");
+  buttons.forEach(b => b.disabled = true);
+  try{
+    await signIn(mode, email, pw);
+    LS.set("aac.cfg", JSON.stringify({url: cfg.url, key: cfg.key, pid: cfg.pid, email}));
+    if (mode !== "anonymous") LS.set("aac.session", JSON.stringify({refresh: auth.refresh, email: auth.email || email}));
+    else LS.del("aac.session");
+    $("cfg-pass").value = "";
+    enterApp();
+  }catch(e){ showError(friendly(e.message || e)); }
+  finally{ buttons.forEach(b => b.disabled = false); }
+}
+$("btn-login").onclick = () => connect("password");
+$("btn-register").onclick = () => connect("register");
+$("btn-anon").onclick = () => connect("anonymous");
+$("cfg-pass").addEventListener("keydown", e => { if (e.key === "Enter") connect("password"); });
+$("btn-out").onclick = () => {
+  detachListeners();
+  sosAlertOn(false);
+  auth = {idToken: "", refresh: "", exp: 0, email: "", anon: false};
+  LS.del("aac.session");
+  $("app").hidden = true; $("login").hidden = false;
+};
+
+(async function restore(){
+  const c = (() => { try{ return JSON.parse(LS.get("aac.cfg") || "null"); }catch(e){ return null; } })();
+  if (c){
+    $("cfg-url").value = c.url || $("cfg-url").value; $("cfg-key").value = c.key || $("cfg-key").value;
+    $("cfg-pid").value = c.pid || $("cfg-pid").value; $("cfg-email").value = c.email || "";
+  }
+  const s = (() => { try{ return JSON.parse(LS.get("aac.session") || "null"); }catch(e){ return null; } })();
+  if (c && s && s.refresh){
+    cfg = readConfig(); auth.refresh = s.refresh; auth.email = s.email || "";
+    try{ await token(); enterApp(); }catch(e){ auth.refresh = ""; LS.del("aac.session"); }
+  }
+})();
+</script>
+</body>
+</html>

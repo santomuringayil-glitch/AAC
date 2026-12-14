@@ -1,0 +1,17 @@
+\chapter{Conclusion and Future Enhancements}
+
+\section{Conclusion}
+In summary, this project successfully delivers an affordable, resilient, and human-centered \textbf{AI-Powered AAC with Eye Tracking and Smart Home Control System} tailored for patients with severe speech and motor impairments. By replacing expensive proprietary infrared hardware with a standard webcam running Google MediaPipe FaceLandmarker (478 landmarks, blendshapes, and 3D head orientation), low-light gamma + bilateral + CLAHE preprocessing, cross-validated 16-dot Ridge + 2D RBF calibration, and a multi-stage \texttt{GazeSmoother}, the system offers reliable hands-free communication through both \textit{Step} and \textit{Pointer} navigation with dwell or 0.4\,s blink confirmation.
+
+Beyond speech output, the system unifies bidirectional ESP32 BLE smart-home control (\texttt{AAC-Room} lights, fan relay, and automatic LDR night lighting), AM/PM medication reminder scheduling with full CRUD lifecycle and looping alarms, caregiver/family calling via Twilio, remote patient terminal lock/unlock, hybrid Cloud Firestore + offline persistence, a full Caregiver Web Console, QR-paired mobile companion access, and a verified native Android Caregiver APK (\texttt{ET\_AAC\_Caregiver}). Overall, the integrated platform improves patient independence, response speed, and everyday caregiver peace of mind.
+
+\section{Future Enhancements}
+Building upon the completed Python runtime, BLE firmware, Firestore sync, and Android Caregiver APK, future engineering iterations will focus on the following high-impact upgrades:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Deep Pretrained Appearance-Based Gaze Backbones:} Integrating GPU/ONNX-accelerated pretrained neural gaze networks---such as \textbf{L2CS-Net} (ResNet-50 trained on Gaze360), \textbf{ETH-XGaze / GazeTR} Vision Transformers, or Intel \textbf{OpenVINO \texttt{gaze-estimation-adas-0002}} paired with a lightweight Ridge adaptation layer---to sustain high accuracy across wide head rotations and eyewear reflections without frequent recalibration.
+    \item \textbf{Encrypted Out-of-Network Remote Tunneling and FCM Push:} Augmenting local LAN polling and \texttt{ntfy.sh}/SMTP alerting with end-to-end TLS remote relaying and native Firebase Cloud Messaging (FCM) wakeups for seamless out-of-home caregiver monitoring on Android and iOS.
+    \item \textbf{Native iOS Companion Port:} Mirroring the verified Material 3 Jetpack Compose architecture (\texttt{ET\_AAC\_Caregiver}) into a SwiftUI iOS client with Apple Push Notification service (APNs) support and CoreBluetooth ESP32 control.
+    \item \textbf{Institutional Multi-Patient Supervision:} Extending the 1:1 caregiver--patient binding model to ward-level views in hospitals and palliative care centers with shift-based notification routing and audit exports.
+    \item \textbf{Biometric and Clinical Vital Telemetry:} Expanding the ESP32 BLE node with non-invasive sensors such as the MAX30102 pulse oximeter and thermistor modules to stream heart rate, $\text{SpO}_2$, and room comfort trends alongside smart-home automation.
+\end{enumerate}

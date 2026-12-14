@@ -1,0 +1,56 @@
+\chapter{Literature Review}
+
+\section{Augmentative and Alternative Communication Using Eye Tracking and Word Recommendation Using Language Models}
+
+\subsection{Abstract}
+This paper presents an Augmentative and Alternative Communication (AAC) system designed to enable individuals with severe motor impairments to communicate via natural eye movements \cite{waideman2025}. The system integrates webcam-based eye tracking, an accessible selection interface, and a Language Model (LM) for word prediction to enhance communication throughput. Its primary aim is to offer an affordable, dedicated-sensor-free communication platform that increases patient autonomy and conversational fluency.
+
+\subsection{Methodology}
+The system acquires ocular video frames using a standard consumer webcam and feeds extracted eye regions through a Convolutional Neural Network (CNN) regressor to estimate screen gaze coordinates. An interactive selection matrix enables users to trigger characters or phrases using gaze fixations, while an integrated Language Model ranks contextually likely continuations to lower selection effort. Performance evaluation assesses typing speed, character error rate, and overall communication efficiency across test trials.
+
+\subsection{Conclusion}
+Integrating deep-learning gaze estimation with contextual word recommendation substantially reduces manual input strain without requiring specialized infrared hardware. However, prolonged typing sessions can introduce visual fatigue, and raw accuracy remains sensitive to uneven illumination and head-pose shifts---motivating the hybrid large-tile category board and CLAHE/head-pose compensation strategies adopted in our project.
+
+\section{Contrast Limited Adaptive Local Histogram Equalization Method for Poor Contrast Image Enhancement}
+
+\subsection{Abstract}
+This study introduces an improved Contrast Limited Adaptive Local Histogram Equalization (CLALHE) approach tailored for severely degraded, low-contrast visual scenes \cite{mohammed2025}. Rather than relying on manually tuned clip thresholds, the method infers locally balanced enhancement parameters automatically to recover fine ocular and facial texture under poor ambient illumination.
+
+\subsection{Methodology}
+Input frames are partitioned into local contextual tiles within which adaptive contrast redistribution is bounded by noise-aware clipping limits before bilinear blending across tile boundaries. Quantitative evaluation across standard datasets employs Peak Signal-to-Noise Ratio (PSNR), Structural Similarity Index Measure (SSIM), image entropy, and root-mean-square error relative to baseline histogram methods.
+
+\subsection{Conclusion}
+Localized, clip-bounded histogram equalization preserves crisp dark-iris boundaries and suppresses background saturation better than global histogram stretching. Because higher-order local search adds runtime latency on CPU-only terminals, our system adapts this principle into a lightweight two-stage luminance CLAHE coupled with pre-CLAHE bilateral denoising under dim gamma regimes.
+
+\section{High-Accuracy Iris Center Localization Using Mediapipe Keypoints and Xception-Based Deep Regression}
+
+\subsection{Abstract}
+This work presents a hybrid iris localization framework combining Google MediaPipe keypoint extraction with an Xception-inspired deep regression network \cite{kurdthongmee2025}. The system estimates sub-pixel iris centroid coordinates and iris radii in near real time to serve biometrics, telemedicine, and webcam gaze applications.
+
+\subsection{Methodology}
+First, MediaPipe facial landmarks isolate a tight bounding region around each eye socket, suppressing background distraction. Next, the normalized eye patch is evaluated by an Xception-based coordinate regressor trained with Adam optimization and Huber loss over 200 epochs against annotated iris centers and radii. Performance is measured via Mean Euclidean Distance ($\mu\text{ED}$), Standardized Euclidean Distance (SED), and per-frame processing throughput.
+
+\subsection{Conclusion}
+Combining fast geometric landmark priors with appearance-based local refinement improves iris center precision compared with standalone mesh keypoints, while requiring substantial annotated training data if implemented purely via deep regression. Guided by this insight, our implementation pairs MediaPipe's 478-landmark FaceLandmarker prior with a zero-training-cost weighted dark-mass centroid optimizer (\texttt{refine\_iris}) constrained inside the eyelid contour.
+
+\section{VoiceTalk: A No-Code Approach for Creating Voice-Controlled Smart Home Applications}
+
+\subsection{Abstract}
+VoiceTalk introduces a no-code microservices architecture for configuring voice-driven smart home workflows without low-level embedded coding expertise \cite{lin2025}. It bridges Automatic Speech Recognition (ASR), Large Language Models (LLMs), and heterogeneous smart devices using IoTtalk abstractions.
+
+\subsection{Methodology}
+A two-tier cloud orchestration service parses natural user intents through ASR and LLMs and generates protocol adapters supporting HTTP and MQTT endpoints across domestic appliances. Modular mapping separates frontend interaction modalities from physical relay actuation, simplifying device registration and multi-room synchronization.
+
+\subsection{Conclusion}
+Decoupling high-level semantic intents from appliance actuation makes assistive environmental interfaces easier to maintain. However, cloud-dependent MQTT/voice pipelines fail when external internet access is unavailable or when users are non-verbal. Our design adapts this decoupled abstraction by executing smart-home toggles directly over local Bluetooth Low Energy (BLE GATT) while keeping cloud state synchronized asynchronously.
+
+\section{Disentangling High-Paced Alternating I/O in Gaze-Based Interaction}
+
+\subsection{Abstract}
+This research investigates machine-learning disambiguation between voluntary selection fixations and spontaneous exploratory eye movements during gaze-controlled tasks \cite{shevtsova2025}. Evaluated using rapid gaze-based board interactions, the study demonstrates how feature- and context-aware classification reduces accidental triggers.
+
+\subsection{Methodology}
+Using high-frequency EyeLink 1000 Plus recordings around a 500\,ms candidate dwell interval, two Support Vector Machine (SVM) models---one modeling micro-gaze dynamics and another modeling contextual interface state---are fused probabilistically to classify intentional selections versus casual visual scanning. Trials across 15 participants benchmark ML filtering against static fixed-threshold dwell selection.
+
+\subsection{Conclusion}
+Distinguishing involuntary saccadic transitions from deliberate selection pauses markedly improves true-positive to false-positive selection ratios and lowers cognitive workload. Reflecting these findings, our patient runtime combines a multi-stage \texttt{GazeSmoother} (rolling median filtering, adaptive EMA, fixation locking, and a two-frame saccade gate) with explicit \textit{Step} frame confirmation, blink-grace intervals, and optional 0.4\,s deliberate blink confirmation.

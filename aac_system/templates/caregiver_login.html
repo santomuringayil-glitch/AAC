@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caregiver Login & Registration - AI AAC System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/caregiver.css">
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: radial-gradient(circle at top right, #1e293b, #0f172a);
+        }
+        .auth-card {
+            background: rgba(30, 41, 59, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 40px;
+            width: 100%;
+            max-width: 460px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+        }
+        .auth-header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+        .auth-header h1 {
+            font-family: var(--font-heading);
+            font-size: 24px;
+            margin-bottom: 6px;
+        }
+        .auth-header p {
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+        .auth-tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 24px;
+        }
+        .auth-tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 13px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .auth-tab.active {
+            background: var(--primary);
+            color: #fff;
+        }
+        .error-banner {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid var(--accent-red);
+            color: #fca5a5;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            margin-bottom: 16px;
+        }
+        .demo-credentials {
+            margin-top: 20px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px dashed rgba(255, 255, 255, 0.15);
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 12px;
+            color: var(--text-muted);
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="auth-card">
+        <div class="auth-header">
+            <div style="font-size: 44px; margin-bottom: 10px;">🩺</div>
+            <h1>Caregiver Portal</h1>
+            <p>Authentication & Patient Management</p>
+        </div>
+
+        <div class="auth-tabs">
+            <button id="tab-login-btn" class="auth-tab active" onclick="switchAuthMode('login')">Sign In</button>
+            <button id="tab-register-btn" class="auth-tab" onclick="switchAuthMode('register')">Register Account</button>
+        </div>
+
+        {% if error %}
+        <div class="error-banner">{{ error }}</div>
+        {% endif %}
+
+        <!-- Login Form -->
+        <form id="form-login" class="med-form" action="/caregiver/login" method="POST">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" name="username" placeholder="Enter caregiver username" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" placeholder="Enter password" required>
+            </div>
+            <button type="submit" class="btn-add-med" style="margin-top: 10px; background: var(--primary);">Sign In to Caregiver Portal</button>
+        </form>
+
+        <!-- Registration Form -->
+        <form id="form-register" class="med-form hidden" action="/caregiver/register" method="POST">
+            <div class="form-group">
+                <label>Caregiver Full Name</label>
+                <input type="text" name="name" placeholder="e.g. Dr. Sarah Johnson" required>
+            </div>
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" name="username" placeholder="Choose a username" required>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" name="password" placeholder="Choose a password" required>
+            </div>
+            <hr style="border: none; border-top: 1px solid var(--border-glass); margin: 10px 0;">
+            <div class="form-group">
+                <label>Patient Name (Displayed on Web Interface)</label>
+                <input type="text" name="patient_name" placeholder="e.g. Alex Smith" required>
+            </div>
+            <div class="form-group">
+                <label>Patient Age</label>
+                <input type="number" name="patient_age" placeholder="e.g. 42" value="42" required>
+            </div>
+            <button type="submit" class="btn-add-med" style="margin-top: 10px;">Create Caregiver & Register Patient</button>
+        </form>
+
+        <div class="demo-credentials">
+            <strong>Default Demo Credentials:</strong><br>
+            Username: <code>caregiver</code> | Password: <code>password123</code>
+        </div>
+        
+        <div style="text-align: center; margin-top: 16px;">
+            <a href="/" style="color: var(--text-muted); font-size: 13px; text-decoration: none;">⬅ Back to Patient Board</a>
+        </div>
+    </div>
+
+    <script>
+        function switchAuthMode(mode) {
+            const formLogin = document.getElementById('form-login');
+            const formRegister = document.getElementById('form-register');
+            const tabLogin = document.getElementById('tab-login-btn');
+            const tabRegister = document.getElementById('tab-register-btn');
+
+            if (mode === 'login') {
+                formLogin.classList.remove('hidden');
+                formRegister.classList.add('hidden');
+                tabLogin.classList.add('active');
+                tabRegister.classList.remove('active');
+            } else {
+                formLogin.classList.add('hidden');
+                formRegister.classList.remove('hidden');
+                tabLogin.classList.remove('active');
+                tabRegister.classList.add('active');
+            }
+        }
+    </script>
+</body>
+</html>

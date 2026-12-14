@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caregiver Monitoring Portal - AI AAC System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/caregiver.css">
+</head>
+<body>
+    <div class="dashboard-layout">
+        <!-- Header -->
+        <header class="cg-header">
+            <div class="cg-brand">
+                <span class="cg-icon">🛡️</span>
+                <div>
+                    <h1>Caregiver Portal (<span style="color: #60a5fa;">{{ caregiver_name }}</span>)</h1>
+                    <p class="cg-sub">Active Patient: <strong id="patient-name-display" style="color: #10b981; font-size: 15px;">{{ profile.name if profile is defined and profile and profile.name else 'Patient' }}</strong> (Age {{ profile.age if profile is defined and profile and profile.age else 42 }})</p>
+                </div>
+            </div>
+            <div class="cg-header-actions" style="display: flex; gap: 10px;">
+                <a href="/" class="btn-primary-cg">⬅ Patient Web Board</a>
+                <a href="/caregiver/logout" class="btn-primary-cg" style="background: rgba(239, 68, 68, 0.2); border: 1px solid var(--accent-red); color: #fca5a5;">Logout</a>
+            </div>
+        </header>
+
+        <!-- Emergency SOS Siren Alert Banner -->
+        <div id="sos-banner" class="sos-banner-alert hidden">
+            <div class="sos-banner-content">
+                <span class="siren-icon">🚨</span>
+                <div>
+                    <h2>EMERGENCY SOS TRIGGERED!</h2>
+                    <p>The patient activated the emergency SOS alert at <span id="sos-time-display">--:--</span>.</p>
+                </div>
+            </div>
+            <button id="btn-dismiss-sos" class="btn-dismiss-sos">Dismiss Alarm</button>
+        </div>
+
+        <!-- Main Grid Layout -->
+        <main class="dashboard-grid">
+            <!-- Left Column: Activity Feed -->
+            <section class="card-panel activity-panel">
+                <div class="panel-header">
+                    <h2>📜 Live Patient Activity Log</h2>
+                    <span class="pulse-dot"></span>
+                </div>
+                <div class="table-container">
+                    <table class="activity-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp</th>
+                                <th>Category</th>
+                                <th>Selection / Event</th>
+                                <th>Action Code</th>
+                            </tr>
+                        </thead>
+                        <tbody id="activity-log-rows">
+                            <tr><td colspan="4" class="text-center">Loading activity logs...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Right Column: Control Panels -->
+            <div class="right-column">
+                <!-- Patient Profile Settings Panel -->
+                <section class="card-panel">
+                    <div class="panel-header">
+                        <h2>👤 Patient Profile Setup</h2>
+                    </div>
+                    <form id="profile-form" class="med-form">
+                        <div class="form-group">
+                            <label>Patient Full Name (Displayed on Web Board)</label>
+                            <input type="text" id="profile-input-name" value="{{ profile.name }}" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Patient Age</label>
+                            <input type="number" id="profile-input-age" value="{{ profile.age }}" required>
+                        </div>
+                        <button type="submit" class="btn-add-med" style="background: var(--primary);">Save & Update Web Patient Name</button>
+                    </form>
+                </section>
+
+                <!-- Smart Home Appliance Control Panel -->
+                <section class="card-panel">
+                    <div class="panel-header">
+                        <h2>💡 Smart Home Appliance Control</h2>
+                    </div>
+                    <div class="device-controls-grid">
+                        <div class="device-box">
+                            <span class="dev-icon">💡</span>
+                            <div class="dev-info">
+                                <div class="dev-title">Room Light</div>
+                                <div id="cg-light-state" class="dev-status">OFF</div>
+                            </div>
+                            <button id="btn-toggle-light" class="btn-toggle">Toggle</button>
+                        </div>
+
+                        <div class="device-box">
+                            <span class="dev-icon">🌀</span>
+                            <div class="dev-info">
+                                <div class="dev-title">Ceiling Fan</div>
+                                <div id="cg-fan-state" class="dev-status">OFF</div>
+                            </div>
+                            <button id="btn-toggle-fan" class="btn-toggle">Toggle</button>
+                        </div>
+
+                        <div class="device-box">
+                            <span class="dev-icon">🔔</span>
+                            <div class="dev-info">
+                                <div class="dev-title">Buzzer Alarm</div>
+                                <div id="cg-buzzer-state" class="dev-status">OFF</div>
+                            </div>
+                            <button id="btn-toggle-buzzer" class="btn-toggle">Toggle</button>
+                        </div>
+
+                        <div class="device-box">
+                            <span class="dev-icon">🌙</span>
+                            <div class="dev-info">
+                                <div class="dev-title">LDR Low-Light</div>
+                                <div id="cg-ldr-state" class="dev-status">Normal</div>
+                            </div>
+                            <button id="btn-sim-ldr" class="btn-toggle">Simulate Dark</button>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Medication Scheduler -->
+                <section class="card-panel">
+                    <div class="panel-header">
+                        <h2>💊 Schedule Medication Reminder</h2>
+                    </div>
+                    <form id="med-form" class="med-form">
+                        <div class="form-group">
+                            <label>Medicine Name</label>
+                            <input type="text" id="med-input-name" placeholder="e.g. Riluzole" required>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Dose</label>
+                                <input type="text" id="med-input-dose" placeholder="e.g. 50mg" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Time</label>
+                                <input type="time" id="med-input-time" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-add-med">+ Schedule Reminder</button>
+                    </form>
+
+                    <div class="med-list-container">
+                        <h3>Current Scheduled Reminders</h3>
+                        <ul id="med-list" class="med-list">
+                            <li>Loading medication list...</li>
+                        </ul>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script src="/static/js/caregiver.js"></script>
+</body>
+</html>

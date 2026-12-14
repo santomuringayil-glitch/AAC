@@ -1,0 +1,99 @@
+\documentclass[12pt,a4paper]{report}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[a4paper,left=1.25in,right=1.0in,top=1.0in,bottom=1.0in,headheight=15pt]{geometry}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{images/}}
+\onehalfspacing
+
+% Chapter formatting matching the reference project report style
+\titleformat{\chapter}[display]
+  {\centering\normalfont\LARGE\bfseries}
+  {\chaptertitlename\ \thechapter}
+  {14pt}
+  {\Huge\bfseries}
+\titlespacing*{\chapter}{0pt}{-10pt}{28pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}
+  {\normalfont\normalsize\bfseries}{\thesubsubsection}{1em}{}
+
+\captionsetup{font=normalsize,labelfont=bf}
+
+% Header / Footer configuration
+\fancypagestyle{mainmatter}{
+  \fancyhf{}
+  \fancyhead[L]{\itshape \leftmark}
+  \fancyhead[R]{\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+
+\renewcommand{\chaptermark}[1]{%
+  \markboth{CHAPTER \thechapter.\ \MakeUppercase{#1}}{}%
+}
+
+\begin{document}
+
+% ---------------------- FRONT MATTER ----------------------
+\pagenumbering{roman}
+
+\input{frontmatter/titlepage}
+\input{frontmatter/certificate}
+\input{frontmatter/declaration}
+\input{frontmatter/acknowledgement}
+\input{frontmatter/abstract}
+
+\clearpage
+\pagestyle{plain}
+\renewcommand{\contentsname}{\hfill\bfseries\LARGE Contents\hfill}
+\tableofcontents
+\clearpage
+
+\addcontentsline{toc}{chapter}{List of Figures}
+\renewcommand{\listfigurename}{\hfill\bfseries\LARGE List of Figures\hfill}
+\listoffigures
+\clearpage
+
+\input{frontmatter/nomenclature}
+
+% ---------------------- MAIN MATTER ----------------------
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\pagestyle{mainmatter}
+
+\input{chapters/chapter1_introduction}
+\input{chapters/chapter2_literature_review}
+\input{chapters/chapter3_requirements}
+\input{chapters/chapter4_design}
+\input{chapters/chapter5_implementation}
+\input{chapters/chapter6_results}
+\input{chapters/chapter7_conclusion}
+\input{chapters/references}
+
+\end{document}

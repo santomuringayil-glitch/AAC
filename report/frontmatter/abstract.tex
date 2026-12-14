@@ -1,0 +1,13 @@
+\pagestyle{plain}
+\addcontentsline{toc}{chapter}{Abstract}
+\begin{center}
+    {\Huge \textbf{Abstract}}
+\end{center}
+\vspace{20pt}
+
+\begin{spacing}{1.5}
+Individuals with severe motor and speech impairments---such as those caused by Amyotrophic Lateral Sclerosis (ALS), cerebral palsy, spinal cord injuries, locked-in syndrome, or severe stroke---face persistent barriers in expressing daily needs, operating household appliances, and summoning timely caregiver assistance. While commercial Augmentative and Alternative Communication (AAC) devices exist, their reliance on costly proprietary infrared eye-tracking hardware and closed software ecosystems limits everyday accessibility, home integration, and remote caregiver coordination.
+
+This project presents an \textbf{AI-Powered AAC with Eye Tracking and Smart Home Control System} engineered around a standard USB webcam, a Python/Flask runtime backend (\texttt{eye\_gaze.py}), Google MediaPipe FaceLandmarker (478 facial and iris landmarks plus eye blendshapes and 3D head pose), Cloud Firestore synchronization with offline local persistence, an ESP32 Bluetooth Low Energy (BLE) smart-home controller, a responsive Caregiver Web Console, and a native Android Companion Application (\texttt{ET\_AAC\_Caregiver}). Eye tracking combines sub-pixel CLAHE-refined iris localization, head-pose compensation, 16-dot cross-validated Ridge regression with optional 2D Gaussian RBF residual warping, and adaptive low-light gamma lifting. Users navigate a large-target two-level AAC category menu (\textit{Needs, Comfort, Room, Feelings, People, Answers}) in either \textit{Step} or \textit{Pointer} mode and activate commands via sustained gaze dwell or an intentional 0.4\,s blink closure. Selected phrases are synthesized via Text-to-Speech (Windows SAPI5 / Web Speech API), transmitted over BLE GATT (\texttt{AAC-Room}) to control lighting and fan relays equipped with LDR ambient sensing, or dispatched as multi-channel alerts (in-app alarms, Gmail SMTP, \texttt{ntfy.sh} push, and Twilio voice/SMS calls to caregivers or family members) alongside AM/PM medication reminder alarms and remote terminal lock/unlock controls.
+\end{spacing}
+\clearpage

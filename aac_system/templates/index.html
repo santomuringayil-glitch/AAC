@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI AAC Eye Tracking & Smart Home System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/patient.css">
+</head>
+<body>
+
+    <!-- Dynamic Gaze Cursor with SVG Dwell Ring -->
+    <div id="gaze-cursor" class="hidden">
+        <svg class="dwell-circle" viewBox="0 0 100 100">
+            <circle class="ring-bg" cx="50" cy="50" r="42"/>
+            <circle id="dwell-progress" class="ring-fill" cx="50" cy="50" r="42"/>
+        </svg>
+        <div class="cursor-dot"></div>
+    </div>
+
+    <!-- Camera Permission Prompt Modal -->
+    <div id="camera-modal" class="modal-overlay">
+        <div class="modal-card">
+            <div class="modal-icon">📷</div>
+            <h2>Enable Camera Permission</h2>
+            <p>This AAC system uses webcam eye tracking to detect your gaze direction. Please allow camera access to begin.</p>
+            <button id="btn-allow-camera" class="btn-primary">Allow Camera Access</button>
+        </div>
+    </div>
+
+    <!-- 5-Point Calibration Overlay -->
+    <div id="calibration-overlay" class="calibration-container hidden">
+        <div class="cal-instructions">
+            <h2>Personalized 5-Point Eye-Gaze Calibration</h2>
+            <p id="cal-step-text">Focus your gaze on the glowing red dot until it completes.</p>
+            <div class="cal-progress-bar"><div id="cal-progress-fill"></div></div>
+        </div>
+
+        <div id="cal-target" class="calibration-dot">
+            <div class="dot-pulse"></div>
+        </div>
+    </div>
+
+    <!-- Medication Alert Popup Modal -->
+    <div id="medication-modal" class="modal-overlay hidden">
+        <div class="modal-card med-card-pulse gaze-card" data-action="MED_ACK">
+            <div class="modal-icon">💊</div>
+            <h2>Medication Reminder</h2>
+            <p id="med-info-text">It is time for your scheduled medication.</p>
+            <div class="med-details">
+                <span id="med-name">Riluzole</span> - <span id="med-dose">50mg</span>
+            </div>
+            <div class="ack-gaze-banner">
+                <span>👁️ GAZE ANYWHERE ON THIS CARD TO ACKNOWLEDGE</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main AAC Application Layout -->
+    <div class="app-layout">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="brand">
+                <span class="brand-icon">👁️</span>
+                <div>
+                    <h1>AI AAC Eye Tracker</h1>
+                    <p class="subtext">Patient: <strong id="patient-name-banner" style="color: #60a5fa; font-size: 15px;">{{ profile.name if profile is defined and profile and profile.name else 'Patient' }}</strong></p>
+                </div>
+            </div>
+
+            <div class="header-status">
+                <div id="cal-badge" class="badge badge-warn">Uncalibrated</div>
+                <div id="status-light" class="badge badge-off">Light OFF</div>
+                <div id="status-fan" class="badge badge-off">Fan OFF</div>
+                <div id="status-ldr" class="badge badge-ok">LDR Normal</div>
+                <button id="btn-start-cal" class="btn-sm">Calibrate Gaze</button>
+                <a href="/caregiver" class="btn-sm btn-outline">Caregiver Portal ➔</a>
+            </div>
+        </header>
+
+        <!-- Category Tabs Navigation -->
+        <nav class="category-nav">
+            <button class="nav-tab active gaze-card" data-tab="comm">💬 Communication</button>
+            <button class="nav-tab gaze-card" data-tab="needs">🥤 Daily Needs</button>
+            <button class="nav-tab gaze-card" data-tab="health">❤️ Health & Comfort</button>
+            <button class="nav-tab gaze-card" data-tab="smarthome">💡 Smart Home</button>
+            <button class="nav-tab tab-emergency gaze-card" data-tab="emergency">🚨 SOS Alert</button>
+        </nav>
+
+        <!-- AAC Card Grids -->
+        <main class="aac-main">
+            <!-- Communication Tab -->
+            <section id="tab-comm" class="tab-content active-tab">
+                <div class="card-grid">
+                    <div class="aac-card gaze-card" data-type="COMMUNICATION" data-text="Yes" data-speech="Yes">
+                        <div class="card-icon">👍</div>
+                        <div class="card-title">Yes</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="COMMUNICATION" data-text="No" data-speech="No">
+                        <div class="card-icon">👎</div>
+                        <div class="card-title">No</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="COMMUNICATION" data-text="I Need Help" data-speech="I need help please">
+                        <div class="card-icon">🙋‍♂️</div>
+                        <div class="card-title">I Need Help</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="COMMUNICATION" data-text="Call Caregiver" data-speech="Please call my caregiver">
+                        <div class="card-icon">📞</div>
+                        <div class="card-title">Call Caregiver</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="COMMUNICATION" data-text="Call Family" data-speech="Please call my family">
+                        <div class="card-icon">👨‍👩‍👧</div>
+                        <div class="card-title">Call Family</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="COMMUNICATION" data-text="Thank You" data-speech="Thank you very much">
+                        <div class="card-icon">🙏</div>
+                        <div class="card-title">Thank You</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Daily Needs Tab -->
+            <section id="tab-needs" class="tab-content">
+                <div class="card-grid">
+                    <div class="aac-card gaze-card" data-type="DAILY_NEEDS" data-text="Water" data-speech="I need a glass of water">
+                        <div class="card-icon">💧</div>
+                        <div class="card-title">Water</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="DAILY_NEEDS" data-text="Food" data-speech="I am hungry, I need food">
+                        <div class="card-icon">🍲</div>
+                        <div class="card-title">Food</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="DAILY_NEEDS" data-text="Washroom" data-speech="I need to use the washroom">
+                        <div class="card-icon">🚻</div>
+                        <div class="card-title">Washroom</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="DAILY_NEEDS" data-text="Rest" data-speech="I would like to rest now">
+                        <div class="card-icon">🛌</div>
+                        <div class="card-title">Rest / Sleep</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="DAILY_NEEDS" data-text="Medicine" data-speech="I need my medicine">
+                        <div class="card-icon">💊</div>
+                        <div class="card-title">Medicine</div>
+                    </div>
+                    <div class="aac-card gaze-card card-back" data-action="NAV_BACK" data-speech="Going back to main menu">
+                        <div class="card-icon">⬅️</div>
+                        <div class="card-title">Back to Main</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Health Tab -->
+            <section id="tab-health" class="tab-content">
+                <div class="card-grid">
+                    <div class="aac-card gaze-card" data-type="HEALTH" data-text="In Pain" data-speech="I am experiencing pain">
+                        <div class="card-icon">🤕</div>
+                        <div class="card-title">In Pain</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="HEALTH" data-text="Feeling Hot" data-speech="I am feeling hot">
+                        <div class="card-icon">🥵</div>
+                        <div class="card-title">Feeling Hot</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="HEALTH" data-text="Feeling Cold" data-speech="I am feeling cold">
+                        <div class="card-icon">🥶</div>
+                        <div class="card-title">Feeling Cold</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="HEALTH" data-text="Nurse / Doctor" data-speech="Please call the nurse or doctor">
+                        <div class="card-icon">🩺</div>
+                        <div class="card-title">Nurse / Doctor</div>
+                    </div>
+                    <div class="aac-card gaze-card card-back" data-action="NAV_BACK" data-speech="Going back to main menu">
+                        <div class="card-icon">⬅️</div>
+                        <div class="card-title">Back to Main</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Smart Home Tab -->
+            <section id="tab-smarthome" class="tab-content">
+                <div class="card-grid">
+                    <div class="aac-card gaze-card" data-type="SMART_HOME" data-text="Toggle Light" data-action="LIGHT_TOGGLE" data-speech="Toggling Room Light">
+                        <div class="card-icon">💡</div>
+                        <div class="card-title">Toggle Light</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="SMART_HOME" data-text="Toggle Fan" data-action="FAN_TOGGLE" data-speech="Toggling Ceiling Fan">
+                        <div class="card-icon">🌀</div>
+                        <div class="card-title">Toggle Fan</div>
+                    </div>
+                    <div class="aac-card gaze-card" data-type="SMART_HOME" data-text="Trigger Buzzer" data-action="BUZZER_TOGGLE" data-speech="Sounding Buzzer Alarm">
+                        <div class="card-icon">🔔</div>
+                        <div class="card-title">Trigger Buzzer</div>
+                    </div>
+                    <div class="aac-card gaze-card card-back" data-action="NAV_BACK" data-speech="Going back to main menu">
+                        <div class="card-icon">⬅️</div>
+                        <div class="card-title">Back to Main</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Emergency SOS Tab -->
+            <section id="tab-emergency" class="tab-content">
+                <div class="card-grid">
+                    <div class="aac-card card-sos gaze-card" data-type="EMERGENCY" data-text="EMERGENCY SOS" data-action="SOS_ALERT" data-speech="Emergency SOS activated! Caregiver notified!">
+                        <div class="card-icon">🚨</div>
+                        <div class="card-title">EMERGENCY SOS</div>
+                        <p class="sos-sub">Hold gaze here to alert caregiver & trigger alarm</p>
+                    </div>
+                    <div class="aac-card gaze-card card-back" data-action="NAV_BACK" data-speech="Going back to main menu">
+                        <div class="card-icon">⬅️</div>
+                        <div class="card-title">Back to Main</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Live Camera Stream Drawer Preview -->
+        <div class="camera-drawer">
+            <div class="drawer-header">
+                <span>📷 Iris Vision Feed</span>
+                <span id="clahe-indicator" class="clahe-tag">CLAHE Active</span>
+            </div>
+            <img src="/video_feed" alt="Gaze Tracking Feed" class="feed-img">
+        </div>
+    </div>
+
+    <script src="/static/js/calibration.js"></script>
+    <script src="/static/js/patient_aac.js"></script>
+</body>
+</html>

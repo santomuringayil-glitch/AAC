@@ -1,0 +1,35 @@
+# Credentials, personal data, and runtime logs (NEVER commit)
+caregiver.json
+caregiver - Copy.json
+caregiver_pin.json
+firebase_key.json
+family_members.json
+medications.json
+messages.jsonl
+data/
+
+# Backup and duplicate scratch files
+*.bak*
+*- Copy.*
+* - Copy.*
+scratch/
+*.log
+*.tmp
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Android / Gradle build outputs and local SDK paths
+ET_AAC_Caregiver/.gradle/
+ET_AAC_Caregiver/build/
+ET_AAC_Caregiver/app/build/
+ET_AAC_Caregiver/.idea/
+ET_AAC_Caregiver/local.properties
+*.apk
+*.aab
+*.ap_
+*.dex

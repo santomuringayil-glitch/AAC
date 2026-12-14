@@ -1,0 +1,94 @@
+\chapter{Implementation}
+
+\section{Subsystem Organization and Integration}
+The implemented codebase in the workspace is organized across five tightly coordinated, asynchronous subsystems:
+
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Patient Runtime \& Vision Subsystem (\texttt{eye\_gaze.py}):} Executes webcam capture on a dedicated thread (\texttt{EyeTracker}), extracts 478 MediaPipe landmarks and blendshapes, smooths and decodes gaze selections, synthesizes local speech via Windows SAPI5/\texttt{pyttsx3}, runs a looping emergency/medication audio synthesizer, and exposes a threaded Flask web application (79 routes).
+    \item \textbf{Cloud \& Hybrid Persistence Layer (\texttt{firebase\_sync.py}):} Synchronizes patient state, caregiver ownership, notifications, AM/PM medication schedules, family contacts, appliance logs, calibration data, and SOS alerts to Cloud Firestore (\texttt{firebase-admin}) while preserving local JSON/JSONL persistence (\texttt{caregiver.json}, \texttt{eye\_profile.json}, \texttt{medications.json}, \texttt{family\_members.json}, \texttt{messages.jsonl}, \texttt{caregiver\_pin.json}).
+    \item \textbf{Caregiver Web Console \& Mobile Companion (\texttt{/caregiver}, \texttt{/mobile}):} Provides browser-based supervision, interactive 16-dot calibration controls, 5-dot accuracy verification, two-way spoken replies, QR-paired local Wi-Fi phone access, and an integrated ADB emulator diagnostics mirror (\texttt{/emulator}).
+    \item \textbf{Native Android Caregiver Application (\texttt{ET\_AAC\_Caregiver}):} A Kotlin and Jetpack Compose Android application (\texttt{com.etaac.caregiver}, compiled to \texttt{app-debug.apk}) hosting a five-tab Material 3 UI, foreground polling monitor (\texttt{AlertMonitorService}), looping alarm notifications, and direct phone BLE room control (\texttt{SmartHomeBleManager}).
+    \item \textbf{ESP32 BLE Smart-Home Controller (\texttt{room\_control (8).ino}):} Firmware advertising the \texttt{AAC-Room} Nordic UART GATT service over Bluetooth Low Energy to drive Room Light 1, Room Light 2, Fan relay, and LDR automatic night-light automation.
+\end{itemize}
+
+\section{Eye-Gaze Tracking and Landmark Pipeline}
+The real-time vision pipeline (\texttt{EyeTracker} in \texttt{eye\_gaze.py}) operates as follows:
+
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Camera Acquisition \& Adaptive Low-Light Enhancement:} Frames are captured via OpenCV at $1280 \times 720$ MJPG (30\,FPS target) and scaled down to \texttt{PROC\_WIDTH} for fast mesh inference while preserving the full-resolution grayscale buffer for eye crops. Mean facial-region lightness $L$ (\texttt{enhance\_frame}) drives a smooth adaptive gamma curve (\texttt{LIGHT\_TARGET} $= 110.0$, $\gamma_{\min} = 0.45$):
+    \[
+        \gamma_{\text{target}}(L) =
+        \begin{cases}
+            1.0, & L \ge 110.0 \\
+            \max\!\left(0.45,\ \dfrac{\ln(110/255)}{\ln(\text{clip}(L,8,250)/255)}\right), & L < 110.0
+        \end{cases}
+    \]
+    with temporal smoothing $\gamma_t = \gamma_{t-1} + 0.08(\gamma_{\text{target}} - \gamma_{t-1})$. When $\gamma_t < \text{\texttt{DARK\_GAMMA}} = 0.92$, a bilateral edge-preserving filter denoises the CIE $L^*$ luminance channel prior to gamma LUT lifting and lower-clip CLAHE (\texttt{clipLimit} $= 1.4$ dim / $2.0$ bright), preventing sensor grain from creating false iris gradients.
+
+    \item \textbf{Facial Landmark, Iris Refinement \& Blendshape Fusion:} MediaPipe \texttt{FaceLandmarker} outputs 478 normalized 3D landmarks alongside facial blendshapes and the 3D facial transformation matrix. Iris centres (landmarks 468, 473) are normalized against eye-corner canthi (Left: 33, 133; Right: 263, 362). In addition, \texttt{refine\_iris} crops each eyelid contour at full resolution, upsamples to $160\text{\,px}$ width, applies local ROI CLAHE (\texttt{clipLimit} $= 1.5$), thresholds the darkest 35th percentile inside an eroded eyelid/iris mask, and weights pixel darkness by a Gaussian prior centered on the MediaPipe iris ($\sigma = 0.85\,r_{\text{iris}}$). Eye closure is tracked using both Eye Aspect Ratio (\texttt{\_ear}) and downward-glance-compensated blendshape score:
+    \[
+        b = \max\!\left(0,\ \frac{b_{\text{blink,L}} + b_{\text{blink,R}}}{2} - 0.30\,\frac{b_{\text{down,L}} + b_{\text{down,R}}}{2}\right)
+    \]
+    Finally, horizontal/vertical blendshape scores, raw MediaPipe iris ratios, CLAHE-refined iris ratios, head rotation yaw/pitch angles, nose-tip position $(x_1, y_1)$, and roll-aligned fused iris offsets are assembled into a 12-feature gaze vector $\mathbf{x} \in \mathbb{R}^{12}$.
+\end{itemize}
+
+\section{Gaze Calibration Engine}
+To support varied camera placements, glasses, and head postures, calibration runs an automated $4 \times 4$ grid model-selection pipeline:
+
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{16-Dot Grid Acquisition:} \texttt{EYE\_CAL\_POINTS} prompts the patient sequentially across 16 screen coordinates $(u,v) \in \{0.06, 0.35, 0.65, 0.94\} \times \{0.08, 0.36, 0.64, 0.92\}$. Each dot enforces gaze settle timing (\texttt{CAL\_SETTLE} $= 0.30\text{\,s}$), minimum sample count (\texttt{MIN\_SAMPLES} $= 6$), head/eye fixation stability (\texttt{CAL\_FIX\_WIN} $= 0.45\text{\,s}$), and outlier pruning (\texttt{CAL\_OUTLIER} $= 3.0$).
+
+    \item \textbf{Cross-Validated Ridge + 2D RBF Model Selection (\texttt{fit\_model}):} Calibration evaluates \textbf{nine candidate feature expansions} (\texttt{KIND\_NAMES} \texttt{0..8}, spanning MediaPipe iris, CLAHE iris, fused iris, quadratic curvature terms, head position, and roll-aligned iris $\times$ head-pose interaction cross-terms) across regularization parameters $\lambda \in \{0.3, 1.0, 3.0, 10.0\}$ using leave-one-dot-out cross-validation:
+    \[
+        W = \left(Z^\top Z + \lambda I\right)^{-1} Z^\top (Y - \bar{Y}), \qquad Z = \frac{F(\mathbf{x}) - \boldsymbol{\mu}}{\max(\boldsymbol{\sigma},\, \boldsymbol{\sigma}_{\text{floor}})}
+    \]
+    If an anchor-based 2D Gaussian Radial Basis Function (RBF) residual warp ($\sigma \in \{0.22, 0.32, 0.45\}$, $\text{reg} \in \{0.06, 0.15\}$) further reduces leave-one-dot-out CV RMSE by more than 4\%, it is fused atop the base predictor: $\hat{\mathbf{p}} = \hat{\mathbf{p}}_{\text{base}} + \text{RBF}(\hat{\mathbf{p}}_{\text{base}})$.
+
+    \item \textbf{Verification and Re-Centering:} Five unseen test targets (\texttt{start\_verify}) quantify mean and worst-case normalized miss percentage and remove residual steady offset bias. Pressing \texttt{Z} executes a fast 1-dot center re-calibration without discarding learned feature weights; all parameters persist to \texttt{eye\_profile.json} and Firestore.
+\end{itemize}
+
+\section{AAC Selection, Speech Synthesis, and Calling}
+Raw predictions are stabilized through a multi-stage \texttt{GazeSmoother} combining (i) a rolling temporal median filter ($5$ samples, $0.25\text{\,s}$ window) to suppress single-frame blink spikes, (ii) a frame-rate-normalized speed-adaptive EMA ($\alpha \in [0.05, 0.60]$, default $0.13$) with a two-frame saccade gate ($d > 0.22$) so sweeping eye transitions follow briskly, and (iii) a fixation lock ($r = 0.045$) that prevents tremor inside a selected tile.
+
+The patient board renders 6 large primary category cards (\textit{Needs}, \textit{Comfort}, \textit{Room}, \textit{Feelings}, \textit{People}, \textit{Answers}) expanding to 16 context choices (\texttt{OPTIONS}, customizable via \texttt{menu.json}). Selection supports both directional \textit{Step} mode (Left/Right/Up/Down transitions gated by \texttt{confirm\_frames}) and continuous \textit{Pointer} mode, triggered via either configurable gaze dwell (\texttt{DWELL\_TIME} $= 2.0\text{\,s}$, range $1.0\text{--}3.5\text{\,s}$) or deliberate \texttt{0.4\,s} eyelid closure (\texttt{BLINK\_SELECT}). Confirmed items immediately invoke Windows SAPI5 (\texttt{SpVoice}) / \texttt{pyttsx3} speech synthesis and, for communication or \textit{Call Caregiver} / \textit{Call Family} entries, dispatch Twilio calls/SMS and priority caregiver alerts.
+
+\section{Caregiver Web Console, Android App, and Cloud Synchronization}
+The server initializes 79 Flask routes (\texttt{eye\_gaze.py}) serving the Patient Terminal (\texttt{/}), Caregiver Web Console (\texttt{/caregiver}), Onboarding Wizard (\texttt{/setup}), QR-paired LAN Companion (\texttt{/mobile}), Live Emulator Mirror (\texttt{/emulator}), and JSON REST APIs (\texttt{/api/state}, \texttt{/api/medications*}, \texttt{/api/family\_members*}, \texttt{/api/device}, \texttt{/api/patient/lock}, \texttt{/api/patient/unlock}, \texttt{/api/auth/*}). Authentication uses salted PBKDF2-HMAC-SHA256 PINs (\texttt{caregiver\_pin.json}) and Firestore-backed accounts with 6-digit Gmail SMTP password resets.
+
+On mobile devices, the native Kotlin + Jetpack Compose application (\texttt{ET\_AAC\_Caregiver}, \texttt{compileSdk 35}, \texttt{minSdk 26}) connects via \texttt{AacApiClient} (using \texttt{Connection: close} and 4-attempt exponential backoff) and polls state cleanly inside \texttt{CaregiverViewModel} (debouncing offline banners until 6 consecutive failures) and foreground \texttt{AlertMonitorService}. Notification channels \texttt{aac\_alerts}, \texttt{aac\_alarms} (ID \texttt{9002}, looping audio with \textit{STOP ALARM}), and \texttt{aac\_monitor} guarantee medication and SOS alarms sound immediately on the caregiver's phone even when backgrounded. Medication reminders support explicit AM/PM 12-hour creation, editing, pausing/resuming, and synchronized deletion guarded by \texttt{\_deleted\_med\_ids} tombstones against Firestore quota delays. Soft-keyboard inputs utilize an IME-aware \texttt{bringIntoViewOnFocus()} modifier that clears focus upon keyboard dismissal to prevent scroll snap-back.
+
+\section{ESP32 BLE Smart-Home Bridge}
+Figure~\ref{fig:esp32wiring} displays the original recorded smart-home wiring diagram illustrating the early Wi-Fi HTTP/ADC relay prototype (\texttt{aac\_system/esp32/esp32\_firmware.ino}: \texttt{GPIO 26} Light Relay, \texttt{GPIO 27} Fan Relay, \texttt{GPIO 34} Analog LDR). In the active production firmware (\texttt{room\_control (8).ino}), connectivity is upgraded from Wi-Fi HTTP polling to zero-IP \textbf{Bluetooth Low Energy (BLE GATT)} using the Nordic UART Service (\texttt{AAC-Room}, Service UUID \texttt{6E400001-B5A3-F393-E0A9-E50E24DCCA9E}, RX \texttt{6E400002-...}, TX \texttt{6E400003-...}), interfaced identically by both the PC Python \texttt{BleRoom} client (\texttt{bleak}) and the Android \texttt{SmartHomeBleManager}. Table~\ref{tab:esp32_pins} summarizes the updated hardware pinout alongside the earlier prototype mapping.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{esp32_wiring.png}
+    \caption{ESP32 Smart-Home GPIO Wiring Diagram (Recorded Prototype Reference)}
+    \label{fig:esp32wiring}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Comparison of Early Prototype vs.\ Deployed ESP32 Hardware Mapping}
+    \label{tab:esp32_pins}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries}l l l X@{}}
+        \toprule
+        Function & Fig.~5.1 Prototype & Active Firmware (\texttt{room\_control (8).ino}) & Command / Behavior \\
+        \midrule
+        Transport & Wi-Fi HTTP POST & BLE GATT (\texttt{AAC-Room}) & PC (\texttt{bleak}) \& Android BLE \\
+        Light 1 & GPIO 26 (Relay) & D19 (\texttt{PIN\_LED1}) & Key \texttt{'1'} toggles Light 1 \\
+        Light 2 & Not present & D21 (\texttt{PIN\_LED2}) & Key \texttt{'2'} toggles Light 2 \\
+        Fan Relay & GPIO 27 (Relay) & D22 (\texttt{PIN\_FAN}) & Key \texttt{'3'} toggles Fan; \texttt{'p'} cycles polarity \\
+        Night Light & GPIO 12 (LED) & D18 (\texttt{PIN\_NIGHT}) & Auto-driven by LDR or key \texttt{'5'} \\
+        LDR Sensor & GPIO 34 (Analog AO) & D34 (\texttt{PIN\_LDR} Digital D0) & \texttt{HIGH} = dark; \texttt{'a'} auto mode, \texttt{'l'} read \\
+        Master Off & --- & All outputs & Key \texttt{'0'} turns all off \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\section{Deployment and Runtime Configuration}
+Unlike the early single-process prototype, the active system launches directly via Python:
+\begin{verbatim}
+python eye_gaze.py
+\end{verbatim}
+with optional CLI flags (\texttt{--camera}, \texttt{--width}, \texttt{--no-ble}, \texttt{--ble-name AAC-Room}, \texttt{--share}, \texttt{--test-sound}, \texttt{--no-eye}). The Flask server binds cleanly across local loopback (\texttt{127.0.0.1:5000}) for browser Patient/Caregiver portals and LAN Wi-Fi sharing (\texttt{LinkServer} port \texttt{8765} via QR pairing). The native Caregiver APK is compiled via Gradle (\texttt{gradle assembleDebug}) and automated for virtual testing using \texttt{Launch\_Caregiver\_Emulator.bat} and interactive \texttt{/emulator} diagnostics.

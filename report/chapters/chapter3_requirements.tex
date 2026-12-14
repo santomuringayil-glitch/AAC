@@ -1,0 +1,38 @@
+\chapter{Requirement Specifications}
+
+This chapter establishes the external interface boundaries and functional requirements satisfied by the implemented system across the Python backend, browser terminals, Android mobile client, Cloud Firestore layer, and ESP32 hardware controller.
+
+\section{External Interface Requirements}
+
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{User Interfaces:}
+    \begin{enumerate}[label=(\alph*)]
+        \item \emph{Patient Communication Terminal (\texttt{/}):} A responsive full-screen browser interface (plus optional desktop Tkinter viewer) featuring a live camera diagnostics card (mirrored feed, face/position/tracking badges, iris refinement telemetry), a two-level high-contrast tile board with six primary categories (\textit{Needs, Comfort, Room, Feelings, People, Answers}), always-available room appliance toggles (\textit{Light 1, Light 2, Fan}), an emergency \textit{I NEED HELP NOW} trigger, caregiver/family call buttons, contrast toggle, and remote lock overlay support.
+        \item \emph{Caregiver Web Console (\texttt{/caregiver}):} PIN- and credential-protected dashboard providing live patient alerts, two-way spoken caregiver replies, 16-dot calibration and 5-dot accuracy controls, dwell/smoothing sliders, BLE device management (\texttt{AAC-Room}), AM/PM medication schedule CRUD controls, family contact management, Gmail SMTP / \texttt{ntfy.sh} / Twilio configuration, operational logs, and QR pairing for LAN access (\texttt{/mobile}).
+        \item \emph{Native Android Caregiver App (\texttt{ET\_AAC\_Caregiver}):} Material 3 Jetpack Compose Android application structured across five bottom-navigation tabs (\textit{Alerts}, \textit{Ops}, \textit{Family}, \textit{Smart Home}, \textit{Profile}), equipped with lock/PIN protection, Android TTS announcements, looping foreground medication alarm notifications (\textit{STOP ALARM}), direct phone BLE control, and Sign In / Register / Forgot Password flows.
+    \end{enumerate}
+
+    \item \textbf{Hardware Interfaces:}
+    \begin{enumerate}[label=(\alph*)]
+        \item \emph{USB / Integrated Webcam:} Captures MJPG RGB frames at 30\,FPS (default $1280 \times 720$, configurable via CLI).
+        \item \emph{ESP32 Development Board (\texttt{AAC-Room}):} Interfaces via Bluetooth Low Energy GATT (\texttt{room\_control (8).ino}) to control LED indicators on pins \texttt{D18} (night light), \texttt{D19} (Light 1), and \texttt{D21} (Light 2), a 1-channel relay module on \texttt{D22} (Fan, configurable active-HIGH or active-LOW polarity), and an LDR light sensor module digital output (\texttt{D0}) on \texttt{D34}.
+    \end{enumerate}
+
+    \item \textbf{Software \& Communication Interfaces:}
+    \begin{enumerate}[label=(\alph*)]
+        \item \emph{Computer Vision \& Speech:} Python 3.11, OpenCV (\texttt{cv2}), NumPy, Google MediaPipe Tasks \texttt{FaceLandmarker} (\texttt{face\_landmarker.task}), Pillow, Windows SAPI5 (\texttt{SpVoice}) / \texttt{pyttsx3}, and Web Speech API fallback.
+        \item \emph{Web \& Mobile Protocols:} Flask HTTP/REST JSON server with 50+ routes, MJPEG video streaming (\texttt{/video\_feed}), dynamically synthesized PCM WAV chimes/sirens (\texttt{/sound/*.wav}), Android \texttt{HttpURLConnection} client with exponential retry backoff, \texttt{bleak} asynchronous Python BLE client, and Android \texttt{BluetoothGatt}.
+        \item \emph{Cloud \& Notification Services:} Google Firebase Admin SDK (\texttt{firebase-admin}) interacting with Cloud Firestore (\texttt{firebase\_key.json}), Gmail SMTP (\texttt{smtplib} TLS/SSL) for alert mails and password-reset codes, \texttt{ntfy.sh} topic push notifications, and Twilio REST API for outbound emergency voice calls and SMS alerts.
+    \end{enumerate}
+\end{itemize}
+
+\section{Functional Requirements}
+
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Account Registration, 1:1 Ownership Binding, and Security:} Caregivers and patients register with email and PBKDF2-HMAC-SHA256 salted password hashes synced 1:1 in Firestore (\texttt{caregivers} $\leftrightarrow$ \texttt{patients}), alongside local PIN protection (\texttt{caregiver\_pin.json}), forgot-password recovery via 6-digit SMTP email code or tokenized reset link, and caregiver-controlled remote Patient Terminal Lock/Unlock.
+    \item \textbf{Personalized Gaze Calibration and Low-Light Adaptation:} The system executes a 16-dot ($4 \times 4$) eye calibration sequence with fixation stability gating, cross-validates nine Ridge regression feature sets with optional 2D RBF warping, validates accuracy via a 5-dot check, supports rapid 1-dot center re-centering (\texttt{Z}), and persists settings in \texttt{eye\_profile.json} and Firestore.
+    \item \textbf{Multi-Modal AAC Selection and Speech Synthesis:} The patient terminal accepts directional gaze stepping (\textit{Step} mode), continuous eye cursor control (\textit{Pointer} mode), dwell selection, 0.4\,s blink closure selection, or manual mouse/keyboard fallback during setup, speaking confirmed phrases immediately and storing them in \texttt{messages.jsonl} and Firestore notifications.
+    \item \textbf{Smart-Home Control and Automatic LDR Night Lighting:} Both the patient terminal and caregiver interfaces toggle Lights 1 \& 2 and Fan relays via BLE GATT character commands (\texttt{'1'}, \texttt{'2'}, \texttt{'3'}, \texttt{'0'}), while firmware monitors \texttt{D34} in automatic mode (\texttt{'a'}) to activate the \texttt{D18} night-light LED when ambient illumination drops.
+    \item \textbf{Medication Reminder Scheduling and Looping Alarms:} Caregivers create, edit, pause/resume, and delete medication reminders using 12-hour AM/PM schedules. When a scheduled minute is reached, both the patient runtime and Android foreground service (\texttt{AlertMonitorService}) sound looping alarms with urgent notification banners until acknowledged.
+    \item \textbf{Emergency SOS and Family / Caregiver Calling:} Urgent selections (e.g., \textit{I am in pain}, \textit{I NEED HELP NOW}) trigger continuous siren audio, high-priority notification cards, email/\texttt{ntfy.sh} pushes, and optional Twilio voice calls/SMS. Patients and caregivers can manage active family contacts and place direct voice calls to either the primary caregiver or saved family members.
+\end{itemize}

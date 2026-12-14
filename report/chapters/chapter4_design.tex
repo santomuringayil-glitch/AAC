@@ -1,0 +1,111 @@
+\chapter{Proposed System and Design}
+
+\section{Proposed System}
+The proposed AI-Powered AAC with Eye Tracking and Smart Home Control System provides an end-to-end assistive ecosystem tailored for non-verbal and severely motor-impaired individuals, including patients affected by ALS, cerebral palsy, locked-in syndrome, spinal injuries, and stroke. Using a single off-the-shelf USB webcam and the MediaPipe \texttt{FaceLandmarker} runtime, the Python server tracks 478 facial and iris landmarks, ocular blendshapes, and 3D head orientation in real time.
+
+Instead of relying solely on uncalibrated heuristic ratios, the system enhances low-light frames through smooth adaptive gamma lifting paired with bilateral denoising and CLAHE contrast normalization, refines iris centroids inside cropped eyelid polygons, and maps 12 fused gaze features to normalized screen coordinates using cross-validated Ridge Regression and 2D Gaussian RBF warping. Patients navigate a large two-level category board (\textit{Needs, Comfort, Room, Feelings, People, Answers}) in either \textit{Step} or \textit{Pointer} mode and confirm selections via configurable gaze dwell or deliberate 0.4\,s blinking. Confirmed requests synthesize clear speech locally, dispatch priority notifications to caregivers over Cloud Firestore, Gmail SMTP, \texttt{ntfy.sh}, Twilio Voice/SMS, and the Android \texttt{ET\_AAC\_Caregiver} foreground service, and actuate room lights and fans over an ESP32 Bluetooth Low Energy GATT link (\texttt{AAC-Room}).
+
+\section{Modules Description}
+
+\subsection{Patient Terminal and Eye-Gaze Module}
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Calibration and Tracking:} Performs 16-dot personalized calibration, 5-dot accuracy verification, and 1-dot center drift correction (\texttt{Z}), saving calibrated weights into \texttt{eye\_profile.json} and Firestore.
+    \item \textbf{Two-Level Communication Board:} Presents six large category cards that drill down into context phrases, room devices, and emergency help, followed by TTS speech synthesis (\texttt{SAPI5} / Web Speech API).
+    \item \textbf{Caregiver and Family Calling:} Allows the patient to select \textit{Call Caregiver} or \textit{Call Family} under \textit{People} (or the top-bar call control) to trigger Twilio calling workflows and mobile alerts.
+\end{itemize}
+
+\subsection{Caregiver Web Console and LAN Mobile Companion Module}
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Web Console (\texttt{/caregiver}):} PIN-authenticated supervisory portal featuring the patient live feed, incoming inbox with one-click \textit{Acknowledge} and two-way spoken replies, calibration/smoothing controls, Smart Home BLE buttons, AM/PM medication schedule manager, family contact directory, and operational telemetry.
+    \item \textbf{LAN Mobile View (\texttt{/mobile}):} Lightweight mobile browser interface accessible on the local Wi-Fi network via a key-authenticated QR code generated in pure Python (\texttt{/api/qr}), alongside \texttt{/emulator} for live Android mirror diagnostics.
+\end{itemize}
+
+\subsection{Native Android Caregiver Application (\texttt{ET\_AAC\_Caregiver})}
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Five-Tab Material 3 UI:} Organizes workflows across \textit{Alerts} (live banner, spoken request, TTS reply, inbox), \textit{Ops} (live tracking telemetry, hardware status, event stream, notification health), \textit{Family} (family contacts and Twilio management), \textit{Smart Home} (BLE room controls, Remote Patient Lock/Unlock, AM/PM medication CRUD with Edit dialog), and \textit{Profile} (patient profile sync, PIN/password controls, server URL).
+    \item \textbf{Background Monitoring Service:} \texttt{AlertMonitorService} polls state continuously as an Android foreground service, firing high-priority heads-up notifications (\texttt{aac\_alerts}) and looping audible alarm notifications (\texttt{aac\_alarms}, notification ID \texttt{9002}) with a \textit{STOP ALARM} acknowledgement action.
+\end{itemize}
+
+\subsection{Cloud Firestore Sync, Medication Scheduler, and Alerting Module}
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Hybrid Firestore + Local Persistence:} \texttt{firebase\_sync.py} synchronizes patient profiles, caregiver ownership, medication schedules, family contacts, notifications, appliance logs, and SOS alerts to Cloud Firestore while maintaining local JSON/JSONL fallbacks and background write queues so external API rate limits (HTTP 429) never interrupt local care.
+    \item \textbf{Multi-Channel Notification Engine:} Combines in-app synthesized WAV sirens/chimes, Gmail SMTP alerts, \texttt{ntfy.sh} push messages, Twilio SMS/voice calling, and foreground Android alarms.
+\end{itemize}
+
+\subsection{ESP32 BLE Smart-Home Hardware Module}
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{BLE GATT Peripheral (\texttt{AAC-Room}):} Exposes the Nordic UART Service over BLE so both the Python backend (\texttt{bleak}) and the Android Caregiver APK (\texttt{SmartHomeBleManager}) can connect wirelessly without static router IPs.
+    \item \textbf{Relay and LDR Automation:} Toggles LED lighting (\texttt{D19}, \texttt{D21}) and fan relay output (\texttt{D22}) while reading digital LDR darkness state (\texttt{D34}) to manage automatic night illumination (\texttt{D18}).
+\end{itemize}
+
+\section{Feasibility Study}
+A structured feasibility assessment confirms that the complete assistive ecosystem is viable for home, hospital, and rehabilitation deployment.
+
+\subsection{Technical Feasibility}
+The system builds upon proven, open-ecosystem components: Python 3.11, Flask, OpenCV, Google MediaPipe Tasks, NumPy, Kotlin with Jetpack Compose for Android (SDK 26--35), Google Firebase Cloud Firestore, and Arduino/ESP32 BLE libraries. Because every vision, web, mobile, and embedded subsystem communicates through cleanly separated REST JSON endpoints and standard Nordic UART BLE characteristics, modules remain maintainable, debuggable, and mutually independent.
+
+\subsection{Operational Feasibility}
+Caregivers configure 1:1 pairing once via the onboarding flow, launch the patient terminal in full-screen browser view, and carry either the native Android APK or open the browser console for supervision. Patients can choose between forgiving 4-way \textit{Step} navigation or continuous \textit{Pointer} mode and confirm choices via blink or dwell without physical touch, while quick 1-dot \texttt{Z} re-centering recovers alignment in seconds if seating posture shifts.
+
+\subsection{Economic Feasibility}
+Traditional dedicated infrared gaze-tracking AAC rigs frequently cost several thousand dollars. By contrast, this architecture relies solely on a standard USB webcam, a consumer PC or laptop, an existing caregiver smartphone, and low-cost ESP32 + relay + LDR hardware costing a tiny fraction of commercial medical systems, while software frameworks (Python, OpenCV, MediaPipe, Flask, Kotlin/Compose, and Firebase Spark tier) require zero software licensing fees.
+
+\section{Design}
+
+\subsection{Architecture Diagram}
+As illustrated in Figure~\ref{fig:architecture}, the system is partitioned into four cooperating architectural layers:
+\begin{enumerate}[label=\arabic*.]
+    \item \textbf{Input Layer:} Captures the patient's facial and ocular stream via USB webcam alongside room darkness telemetry from the LDR sensor.
+    \item \textbf{AI and Processing Core:} Enhances low-light frames via adaptive gamma scaling and CLAHE, extracts 478 MediaPipe FaceLandmarker keypoints, blendshapes, and head rotation, refines iris centroids, and predicts screen coordinates with smoothed dwell/blink confirmation.
+    \item \textbf{UI and Decision Layer:} Renders the two-level AAC tile interface (\textit{Needs, Comfort, Room, Feelings, People, Answers}), triggers SAPI5/Web TTS speech output, routes appliance toggles, and dispatches emergency SOS or calling workflows.
+    \item \textbf{Cloud and Output Layer:} Persists state across Cloud Firestore (and local JSON/JSONL buffers), drives the Caregiver Web Console and Native Android Companion Application over REST/push channels, and actuates ESP32 room relays via Bluetooth Low Energy.
+\end{enumerate}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{architecture_diagram.png}
+    \caption{System Architecture Diagram}
+    \label{fig:architecture}
+\end{figure}
+
+\subsection{Use Case Diagram}
+Figure~\ref{fig:usecase} models interactions between the two primary human actors---the \textbf{Patient} and the \textbf{Caregiver}. The patient calibrates eye tracking, selects categories to speak phrases or place calls, controls smart-home room appliances, triggers emergency SOS alerts, and receives due medication reminders. Conversely, the caregiver supervises incoming notifications and spoken alerts, acknowledges emergencies, configures AM/PM medication schedules, manages family calling contacts, remotely locks or unlocks the patient screen, operates smart-home devices directly, and inspects activity logs.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{use_case_diagram.png}
+    \caption{Use Case Diagram}
+    \label{fig:usecase}
+\end{figure}
+
+\subsection{Data Flow Diagrams}
+
+\subsubsection{DFD Level 0 Diagram}
+Figure~\ref{fig:dfd0} depicts the high-level context data flow between the central AI-Powered AAC System and three external entities: the \textbf{Patient} (supplying webcam gaze/blink input and receiving visual highlights, speech output, and lock/reply overlays), the \textbf{Caregiver Application} (web and Android consoles exchanging settings, medication rules, and receiving real-time notifications), and the \textbf{ESP32 Smart Home Controller} (receiving relay toggle commands and reporting appliance and LDR illumination states).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.82\textwidth]{dfd_level0.jpg}
+    \caption{DFD Level 0}
+    \label{fig:dfd0}
+\end{figure}
+
+\subsubsection{DFD Level 1 Diagram}
+Figure~\ref{fig:dfd1} decomposes internal data processing across user registration and calibration (\textit{D1}), real-time eye tracking and dwell/blink confirmation, AAC phrase and speech generation, ESP32 BLE smart-home interfacing, medication scheduling and SOS alerting (\textit{D3}), and caregiver notification logging (\textit{D2}) backed by Cloud Firestore and local fallback storage.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{dfd_level1.jpg}
+    \caption{DFD Level 1}
+    \label{fig:dfd1}
+\end{figure}
+
+\subsection{ER Diagram}
+Figure~\ref{fig:er} illustrates the relational data model mirrored in Cloud Firestore (\texttt{firebase\_sync.py}). Each \texttt{Caregiver} record (\texttt{caregiver\_id}, \texttt{name}, \texttt{email}, \texttt{phone}, salted PBKDF2 authentication credentials, linked \texttt{patient\_id}) maps 1:1 to a \texttt{Patient} document (\texttt{patient\_id}, \texttt{name}, \texttt{age}, \texttt{language}, embedded \texttt{calibration\_profile}). Each patient owns one-to-many subcollections for \texttt{Medication Schedule} (\texttt{med\_id}, \texttt{med\_name}, \texttt{dosage}, 12-hour AM/PM \texttt{time}, \texttt{status}), \texttt{Appliance Control Log} (\texttt{log\_id}, \texttt{appliance}, \texttt{command}, \texttt{timestamp}, \texttt{command\_source}), and \texttt{SOS Alert Log} (\texttt{alert\_id}, \texttt{timestamp}, \texttt{status}), extended in runtime by \texttt{notifications}, \texttt{family\_members}, and \texttt{call\_requests} subcollections.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{er_diagram.png}
+    \caption{Entity--Relationship (ER) Diagram}
+    \label{fig:er}
+\end{figure}

@@ -1,0 +1,34 @@
+\chapter{Introduction}
+
+\section{Overview}
+Communication is a fundamental human need, yet individuals with severe motor disabilities---such as those affected by Amyotrophic Lateral Sclerosis (ALS), cerebral palsy, locked-in syndrome, spinal cord injuries, or severe stroke---often face significant challenges in expressing their needs and controlling their immediate living environment. Traditional Augmentative and Alternative Communication (AAC) instruments rely heavily on proprietary infrared illumination hardware, closed firmware stacks, and expensive dedicated tablets, limiting affordability and excluding unified smart-home control or remote caregiver supervision.
+
+The proposed \textbf{AI-Powered AAC with Eye Tracking and Smart Home Control System} provides an affordable, fault-tolerant solution built around a standard USB webcam, a Python/Flask local application backend (\texttt{eye\_gaze.py}), Google MediaPipe FaceLandmarker (478 3D face and iris landmarks with blendshapes and head-pose estimation), Contrast Limited Adaptive Histogram Equalization (CLAHE) with low-light gamma compensation, Cloud Firestore synchronization backed by offline JSON/JSONL persistence, an ESP32 Bluetooth Low Energy (BLE) smart-home controller (\texttt{AAC-Room}), a web-based Caregiver Console, and a native Android Caregiver Companion Application (\texttt{ET\_AAC\_Caregiver}).
+
+Rather than crowding small keys on a tiny screen, the patient interface organizes 16 core phrases and device actions across six high-contrast top-level categories (\textit{Needs}, \textit{Comfort}, \textit{Room}, \textit{Feelings}, \textit{People}, and \textit{Answers}). Users can operate the terminal either in discrete directional \textit{Step} mode or continuous \textit{Pointer} mode and trigger choices using sustained dwell fixation (1.0--3.5\,s, default 2.0\,s) or an intentional 0.4\,s blink closure. Confirmed actions immediately synthesize speech via Text-to-Speech (TTS), actuate room lights or fans over BLE, initiate caregiver or family calls via Twilio, or dispatch real-time priority alerts, AM/PM medication alarms, and email/push notifications to caregivers.
+
+\section{General Background}
+Worldwide, millions of individuals live with neuromuscular disorders or neurological injuries that restrict vocalization and limb dexterity. In typical domestic and clinical care settings, patients depend continuously on nearby family members or nursing staff to infer basic requests such as thirst, pain, discomfort, toileting needs, room appliance preferences, or medical emergencies.
+
+Existing camera-based AAC prototypes frequently suffer from three practical shortcomings: (i) sensitivity to dim ambient lighting and head motion when using naive pupil-centroid heuristics, (ii) unintentional ``Midas Touch'' selections when users casually glance across the screen, and (iii) single-channel local alerting that goes unnoticed when the caregiver steps into another room or checks a mobile phone. By combining normalized 12-feature computer-vision gaze modeling, adaptive low-light preprocessing, two-step confirmation modes, local ESP32 BLE automation with LDR night lighting, and resilient Android/Web caregiver telemetry, the implemented system bridges hands-free patient autonomy with continuous caregiver safety oversight.
+
+\section{Problem Statement}
+To design, implement, and verify an intelligent, webcam-based eye-controlled Augmentative and Alternative Communication (AAC) system utilizing MediaPipe FaceLandmarker, adaptive CLAHE and gamma preprocessing, 16-dot personalized calibration with Ridge Regression and 2D Gaussian RBF warping, ESP32 BLE smart-home control, Cloud Firestore synchronization, AM/PM medication alarm scheduling, Twilio caregiver/family calling, and a native Android caregiver application to deliver hands-free communication, environmental independence, and emergency responsiveness for individuals with severe motor disabilities.
+
+\section{Scope of the System}
+The scope of the implemented system spans four coordinated operational domains:
+\begin{itemize}[leftmargin=2em]
+    \item \textbf{Hands-Free Patient Communication:} Provides calibrated eye-gaze navigation (\textit{Step} and \textit{Pointer} modes) alongside intentional blink/dwell selection across a customizable 6-category JSON menu (\texttt{menu.json}) with Windows SAPI5 and browser TTS output.
+    \item \textbf{Environmental Automation:} Enables patient and caregiver control over room lights, fan relay hardware, and LDR-driven automatic night lighting over Bluetooth Low Energy (\texttt{AAC-Room} Nordic UART GATT service) from both the patient PC and Android phone.
+    \item \textbf{Clinical Scheduling and Remote Safety:} Delivers AM/PM medication reminder scheduling with full create, edit, pause/resume, and delete controls, synchronized looping audio alarms, remote patient terminal Lock/Unlock control, and instant SOS alerts.
+    \item \textbf{Multi-Platform Caregiver Connectivity:} Supports desktop web supervision (\texttt{/caregiver}), QR-paired LAN companion access (\texttt{/mobile}), live emulator diagnostics (\texttt{/emulator}), email (Gmail SMTP), cloud push (\texttt{ntfy.sh}), Twilio voice/SMS calls, and background Android foreground-service notifications.
+\end{itemize}
+
+\section{Objectives}
+\begin{itemize}[leftmargin=2em]
+    \item Develop a robust webcam eye-tracking pipeline using MediaPipe FaceLandmarker (478 landmarks, blendshapes, and 3D head pose) enhanced by dynamic gamma scaling and dual-pass CLAHE iris refinement.
+    \item Implement personalized 16-dot gaze calibration with leave-one-dot-out cross-validated Ridge Regression across nine candidate feature sets, optional 2D RBF residual correction, 5-dot accuracy verification, and 1-dot \texttt{Z} re-centering.
+    \item Convert gaze- or blink-confirmed AAC category selections into natural spoken phrases via Text-to-Speech (TTS) and allow customizable phrase structures.
+    \item Interface ESP32 smart-home relays and LDR night-lighting over BLE GATT (\texttt{AAC-Room}) for bidirectional control from the patient terminal and caregiver Android app.
+    \item Deliver multi-channel caregiver alerting (desktop alarm, Android foreground notification channel \texttt{aac\_alarms}, Gmail SMTP, \texttt{ntfy.sh}, Twilio calls/SMS) alongside Cloud Firestore and local offline persistence.
+\end{itemize}

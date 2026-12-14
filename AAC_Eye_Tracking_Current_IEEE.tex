@@ -1,0 +1,217 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{url}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{AI-Powered Augmentative and Alternative Communication with Eye Tracking, BLE Smart Home Control, and Multi-Channel Caregiver Supervision}
+
+\author{
+\IEEEauthorblockN{Mathew George}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering}\\
+\textit{Vimal Jyothi Engineering College}\\
+Chemperi, Kannur, Kerala, India\\
+author1@email.com}
+\and
+\IEEEauthorblockN{Richard P J}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering}\\
+\textit{Vimal Jyothi Engineering College}\\
+Chemperi, Kannur, Kerala, India\\
+author2@email.com}
+\and
+\IEEEauthorblockN{Saliha K P}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering}\\
+\textit{Vimal Jyothi Engineering College}\\
+Chemperi, Kannur, Kerala, India\\
+author3@email.com}
+\and
+\IEEEauthorblockN{Sreelakshmi T}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering}\\
+\textit{Vimal Jyothi Engineering College}\\
+Chemperi, Kannur, Kerala, India\\
+author4@email.com}
+\and
+\IEEEauthorblockN{Ms. Arya Thalakkat}
+\IEEEauthorblockA{\textit{Assistant Professor (Project Guide)}\\
+\textit{Dept. of Computer Science and Engineering}\\
+\textit{Vimal Jyothi Engineering College}\\
+Chemperi, Kannur, Kerala, India\\
+guide@email.com}
+}
+
+\maketitle
+
+\begin{abstract}
+People with severe motor disabilities often cannot speak, operate household appliances, or call for help without a caregiver. Commercial eye-tracking communication devices can restore some independence, but they are costly and rarely combine speech output, environmental control, live video supervision, and multi-channel caregiver alerting. This paper presents a low-cost assistive communication system built around a standard USB webcam. Using MediaPipe FaceLandmarker with Contrast-Limited Adaptive Histogram Equalization (CLAHE) and iris refinement, the system extracts 12-dimensional eye, blendshape, and head-pose features. A 16-point calibration routine trains a Ridge Regression gaze mapper with leave-one-dot-out cross-validation and an optional 2D Gaussian Radial Basis Function (RBF) residual warp, filtered by a One-Euro filter. The user navigates a hierarchical Augmentative and Alternative Communication (AAC) board in step or cursor mode and confirms selections via a 0.4~s intentional blink or a 2.0~s gaze dwell, preventing accidental activations. Confirmed selections produce dual-path speech output (Windows SAPI5 and browser Web Speech API), toggle room lights and a fan over Bluetooth Low Energy (BLE) via an ESP32 microcontroller with LDR-driven automatic night lighting, or dispatch emergency alerts across Firebase Firestore, Gmail SMTP, ntfy mobile push, and Twilio Voice/SMS. Caregivers monitor live patient video and manage appliances and medication schedules from both a web dashboard and a native Android Jetpack Compose application.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Assistive communication, BLE, ESP32, eye tracking, Jetpack Compose, MediaPipe, Ridge regression, smart home
+\end{IEEEkeywords}
+
+\section{Introduction}
+Communication is a fundamental human right, yet individuals affected by amyotrophic lateral sclerosis (ALS), cerebral palsy, spinal cord injury, locked-in syndrome, or severe stroke may lose speech and voluntary hand movement. Augmentative and Alternative Communication (AAC) systems restore expressive autonomy, but commercial eye-tracking platforms remain expensive and rarely integrate room-appliance control, live caregiver monitoring, and redundant emergency alerting.
+
+Recent advances in lightweight facial-landmark and blendshape models allow real-time gaze estimation from an ordinary webcam~\cite{b1,b3,b6,b7}. Combined with inexpensive Bluetooth Low Energy (BLE) microcontrollers and cloud messaging~\cite{b10,b14}, an affordable assistive platform can unify communication, environmental control, and remote supervision.
+
+This paper presents an AI-powered AAC platform unifying four capabilities in a single eye-controlled interface: (i) calibrated gaze- and blink-driven selection over a hierarchical AAC board with local and browser speech synthesis; (ii) room appliance control over BLE using an ESP32-WROOM-32 with light-dependent resistor (LDR) automatic night lighting; (iii) multi-channel caregiver alerting via Firebase Firestore, Gmail SMTP, ntfy push notifications, and Twilio Voice/SMS; and (iv) live low-latency MJPEG patient video supervision and medication management on both a web dashboard and a native Android caregiver application.
+
+The main contributions are:
+\begin{itemize}
+    \item A webcam-only gaze pipeline combining MediaPipe FaceLandmarker, CLAHE iris refinement, 16-point cross-validated Ridge Regression with 2D RBF warping, One-Euro filtering, and 0.4~s blink-select / 2.0~s gaze-dwell confirmation.
+    \item A decoupled, fault-tolerant runtime in which local AAC speech output continues functioning even when internet connectivity or BLE IoT hardware is unavailable.
+    \item An ESP32 BLE smart-home bridge using the Nordic UART Service (\texttt{AAC-Room}) to control two room lights, an active-low open-drain fan relay, and an LDR-automated night light.
+    \item A complete caregiver ecosystem comprising a responsive web dashboard and a native Kotlin/Jetpack Compose Android application with live MJPEG video streaming, appliance control, and medication reminders.
+\end{itemize}
+
+\section{Related Work}
+\subsection{Webcam-Based AAC}
+Waideman and Junior~\cite{b1} combined a convolutional neural network for gaze estimation with a virtual keyboard and language model for next-word prediction, noting sensitivity to ambient lighting and eye fatigue. Zhang \textit{et al.}~\cite{b6} and Alrahmawy \textit{et al.}~\cite{b7} similarly demonstrated that standard webcams paired with deep facial landmarks can power assistive gaze interfaces without proprietary infrared hardware.
+
+\subsection{Iris Localization and Image Enhancement}
+Kurdthongmee \textit{et al.}~\cite{b3} paired MediaPipe keypoints with an Xception-based regression network for accurate iris localization at the cost of heavy computation. For dim environments, Mohammed and Isa~\cite{b2} proposed adaptive local histogram equalization, while Patel \textit{et al.}~\cite{b9} applied CLAHE to improve night-time pupil localization.
+
+\subsection{Dwell, Blink Confirmation, and Calibration}
+Shevtsova \textit{et al.}~\cite{b5} used classifiers with a 500~ms dwell threshold to separate intentional gaze from spontaneous saccades. Costa \textit{et al.}~\cite{b8} analysed dwell-time tuning for motor-impaired users, Mardanbegi \textit{et al.}~\cite{b12} studied personalised calibration, and Huang \textit{et al.}~\cite{b15} addressed head-pose compensation with facial meshes.
+
+\subsection{Smart-Home and Cloud Integration}
+VoiceTalk~\cite{b4} demonstrated smart-home automation for non-programmers, while ESP32 assistive systems~\cite{b10,b14}, Firebase telehealth monitoring~\cite{b11}, and locked-in gaze-to-speech frameworks~\cite{b13} addressed individual communication or monitoring needs. Our system integrates webcam gaze/blink AAC, BLE smart-home actuation, live video supervision, and redundant multi-channel alerting in one platform.
+
+\section{System Architecture}
+The system follows a four-layer decoupled architecture:
+\begin{enumerate}
+    \item \textbf{Input Layer:} A standard USB webcam capturing $1280\times720$ frames, plus an LDR module connected to the ESP32 for ambient night-light automation.
+    \item \textbf{AI and Processing Core:} A Python backend that applies CLAHE enhancement, runs MediaPipe FaceLandmarker (\texttt{face\_landmarker.task}) on $640$~px-wide frames with full-resolution eye-crop iris refinement, computes a 12-feature gaze vector, and applies One-Euro filtering and blink/dwell detection.
+    \item \textbf{UI and Decision Layer:} A web-based patient terminal served over Flask (\texttt{threaded=True}) displaying a two-level hierarchical AAC board, an always-available emergency SOS button, caregiver call trigger, and room-appliance controls.
+    \item \textbf{Hardware, Cloud, and Caregiver Layer:} A background BLE worker (\texttt{BleRoom} via \texttt{bleak}) communicating with the ESP32 (\texttt{AAC-Room}); a cloud sync and alerting engine dispatching updates to Firebase Firestore, Gmail SMTP, ntfy.sh, and Twilio Voice/SMS; and both a Caregiver Web Dashboard and a native Android Jetpack Compose application (\texttt{ET\_AAC\_Caregiver}) consuming live MJPEG video and state APIs.
+\end{enumerate}
+
+The persistent data model links a central \textit{Patient} entity to a \textit{Caregiver}, \textit{Medication Schedule} records, \textit{Appliance Control Logs}, and \textit{SOS Alert Logs}, synchronized between local JSON/JSONL storage and Cloud Firestore.
+
+\section{Implementation}
+
+\subsection{Gaze Feature Extraction and Low-Light Enhancement}
+Webcam frames are captured at $1280\times720$ and downscaled to \texttt{PROC\_WIDTH = 640} for MediaPipe \texttt{FaceLandmarker}, which outputs 478 3D landmarks and facial blendshapes while full-resolution eye crops undergo CLAHE and gradient-based iris refinement. The extractor constructs a 12-dimensional feature vector:
+\begin{equation}
+\mathbf{x} = \big[h_{\text{bs}},\, v_{\text{bs}},\, \bar{h}_{\text{mp}},\, \bar{v}_{\text{mp}},\, \bar{h}_{\text{clahe}},\, \bar{v}_{\text{clahe}},\, \psi,\, \theta,\, x_{\text{nose}},\, y_{\text{nose}},\, \bar{h}_{\text{rot}},\, \bar{v}_{\text{rot}}\big]^{\top}
+\end{equation}
+combining eye-look blendshapes $(h_{\text{bs}}, v_{\text{bs}})$, binocular MediaPipe iris ratios $(\bar{h}_{\text{mp}}, \bar{v}_{\text{mp}})$, CLAHE-refined iris ratios $(\bar{h}_{\text{clahe}}, \bar{v}_{\text{clahe}})$, head yaw and pitch $(\psi, \theta)$, nose-tip coordinates $(x_{\text{nose}}, y_{\text{nose}})$, and roll-aligned iris coordinates $(\bar{h}_{\text{rot}}, \bar{v}_{\text{rot}})$.
+
+\subsection{16-Point Calibration and Ridge-RBF Gaze Mapping}
+Users complete a 16-point ($4\times4$) grid calibration (\texttt{EYE\_CAL\_POINTS}) with outlier rejection (\texttt{CAL\_OUTLIER = 3.0}) and fixation-stability checks. The fitter evaluates 9 candidate feature subsets (\texttt{KIND\_IDX} $0\text{--}8$, optionally adding quadratic terms and iris$\times$head-pose cross terms) across regularization penalties $\lambda \in \{0.3, 1.0, 3.0, 10.0\}$ using leave-one-dot-out cross-validation:
+\begin{equation}
+\mathbf{W} = (\mathbf{Z}^{\top}\mathbf{Z} + \lambda \mathbf{I})^{-1}\mathbf{Z}^{\top}(\mathbf{Y} - \bar{\mathbf{y}}),
+\end{equation}
+where $\mathbf{Z}$ is the standardized feature matrix. When leave-one-dot-out CV improves by at least $4\%$, a 2D screen-space Gaussian RBF residual warp ($\sigma \in \{0.22, 0.32, 0.45\}$) is added:
+\begin{equation}
+\hat{\mathbf{p}}(\mathbf{x}) = \mathbf{z}^{\top}\mathbf{W} + \bar{\mathbf{y}} + \sum_{k} \mathbf{c}_k \exp\!\left(-\frac{\|\mathbf{z}^{\top}\mathbf{W} + \bar{\mathbf{y}} - \mathbf{a}_k\|^2}{2\sigma^2}\right).
+\end{equation}
+Real-time predictions are smoothed using an adaptive \textit{One-Euro filter} (\texttt{OneEuro}) to eliminate jitter during fixation while preserving responsiveness during saccades.
+
+\subsection{Hierarchical Selection, Blink/Dwell Confirmation, and TTS}
+The patient terminal presents six top-level categories (\textit{Needs}, \textit{Comfort}, \textit{Room}, \textit{Feelings}, \textit{People}, \textit{Answers}) alongside an always-available \textit{I NEED HELP NOW} emergency SOS tile and a \textit{Call Caregiver / Family} tile. Users navigate either in \textit{Step} mode (looking left or right cycles options) or \textit{Cursor} mode. Selections are confirmed by holding eyes shut for \texttt{BLINK\_SELECT = 0.4}~s (filtering natural blinks shorter than \texttt{BLINK\_MIN = 0.06}~s and bridging brief flickers under \texttt{BLINK\_GAP = 0.2}~s) or via an optional \texttt{DWELL\_TIME = 2.0}~s gaze hold, followed by a \texttt{1.5}~s lockout (\texttt{DWELL\_LOCK}). Speech is synthesized locally via native Windows SAPI5 (\texttt{SAPI.SpVoice}, with \texttt{pyttsx3} fallback) and optionally in the browser via the Web Speech API.
+
+\subsection{ESP32 BLE Smart-Home Bridge}
+Unlike Wi-Fi HTTP polling, the current hardware bridge connects over Bluetooth Low Energy using \texttt{bleak} to the ESP32 peripheral named \texttt{AAC-Room} via the Nordic UART Service (UUID \texttt{6E400001-B5A3-F393-E0A9-E50E24DCCA9E}, RX characteristic \texttt{6E400002-...}). Single-character toggle commands (\texttt{'1'} for Light~1, \texttt{'2'} for Light~2, \texttt{'3'} for Fan) are dispatched asynchronously by \texttt{BleRoom}. Table~\ref{tab:esp32_pins} summarizes the ESP32 GPIO configuration in \texttt{room\_control.ino}. An active-low open-drain relay mode (\texttt{RM\_ACTIVE\_LOW\_OD}) prevents unintended fan activation during microcontroller resets, while the LDR digital output on GPIO~34 automatically drives the night-light LED on GPIO~18.
+
+\begin{table}[t]
+\centering
+\caption{ESP32 BLE Smart-Home Pin Configuration (\texttt{room\_control.ino})}
+\label{tab:esp32_pins}
+\begin{tabular}{lll}
+\toprule
+\textbf{GPIO} & \textbf{Device} & \textbf{Mode / Behaviour} \\
+\midrule
+D18 & Night-light LED & Digital output, LDR auto-controlled \\
+D19 & Room Light 1 & Digital output, BLE toggle (\texttt{'1'}) \\
+D21 & Room Light 2 & Digital output, BLE toggle (\texttt{'2'}) \\
+D22 & Fan Relay IN & Open-drain active-low, BLE toggle (\texttt{'3'}) \\
+D34 & LDR Module \texttt{D0} & Digital input for ambient dark detection \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Caregiver Supervision, Live Video, and Multi-Channel Alerts}
+Remote caregiver access is provided through both a web dashboard and a native Android application (\texttt{ET\_AAC\_Caregiver}) built in Kotlin with Jetpack Compose.
+\begin{itemize}
+    \item \textbf{Live Patient Video:} The Flask backend exposes \texttt{/video\_feed?w=360\&q=58\&fps=12}, streaming per-profile cached JPEG frames over MJPEG. Both the web dashboard and the Android \texttt{PatientLiveViewCard} (using zero-allocation \texttt{RGB\_565} chunked bitmap decoding) render the live camera feed with low latency.
+    \item \textbf{Multi-Channel Emergency Alerts:} SOS triggers and caregiver call requests dispatch asynchronously across four channels: (1) Firebase Firestore state and log sync, (2) Gmail SMTP email alerts, (3) \texttt{ntfy.sh} mobile push notifications, and (4) Twilio Voice Calls and SMS with per-call idempotency guards to prevent duplicate dialling.
+    \item \textbf{Medication and Device Sync:} Caregivers can add, edit, or delete medication reminders (with AM/PM scheduling) and toggle room appliances from the web or Android UI, with conflict-guarded synchronization against Firestore.
+\end{itemize}
+
+\section{Verification and Results}
+The integrated platform was verified across four levels (Table~\ref{tab:verification}): offline/local configuration and gaze regression, live Flask/MediaPipe/TTS runtime, multi-channel cloud notification delivery, and end-to-end patient-to-ESP32 and caregiver-app synchronization.
+
+\begin{table}[t]
+\centering
+\caption{Four-Level System Verification Scope}
+\label{tab:verification}
+\begin{tabular}{cl}
+\toprule
+\textbf{Level} & \textbf{Verified Scope} \\
+\midrule
+1 & Core regression: \texttt{eye\_profile.json}, 12-feature Ridge+RBF fit, blink/dwell logic \\
+2 & Local runtime: $1280\times720$ webcam, FaceLandmarker, SAPI5 TTS, \texttt{/api/state} \\
+3 & Cloud \& alerts: Firestore sync, Gmail SMTP, ntfy push, Twilio call idempotency \\
+4 & End-to-end: Patient gaze/blink $\rightarrow$ \texttt{BleRoom} (\texttt{AAC-Room}) $\rightarrow$ Android MJPEG/UI \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{System Performance Summary (Current Build vs. Earlier Prototype)}
+\label{tab:perf}
+\begin{tabular}{ll}
+\toprule
+\textbf{Metric} & \textbf{Observed Value} \\
+\midrule
+Camera capture resolution & $1280\times720$ (processed at $640$~px width) \\
+Caregiver MJPEG stream & $360$~px width, JPEG $q=58$, $12$~fps ($\approx 9.2$~KB/frame) \\
+Android polling interval & $700$~ms foreground / $1000$~ms background \\
+Blink confirmation threshold & $0.4$~s (\texttt{BLINK\_SELECT}), $1.5$~s lockout \\
+16-point calibration & \textit{[To be benchmarked on current build]} \\
+BLE relay actuation latency & \textit{[To be benchmarked on current build]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Endpoint checks confirmed \texttt{HTTP 200} responses on \texttt{/api/state}, live MJPEG streaming at $\approx 9.2$~KB per frame over 5-frame bursts in $0.44$~s, successful Gmail SMTP and ntfy push test dispatches, BLE connection to \texttt{AAC-Room}, and live rendering of \texttt{PATIENT LIVE VIEW} inside the Android caregiver application on an emulator.
+
+\section{Conclusion and Future Work}
+This paper presented an integrated, webcam-based AAC platform combining MediaPipe FaceLandmarker, 16-point Ridge-RBF gaze estimation with One-Euro filtering, 0.4~s blink confirmation, dual-path TTS, BLE ESP32 smart-home control, multi-channel emergency alerting, and live MJPEG supervision across both web and native Android caregiver interfaces. Future work includes benchmarking the 16-point BLE build with motor-impaired end users, adding word-prediction keyboards, incorporating biometric sensors (pulse oximetry and temperature) on the ESP32 node, and expanding adaptive per-user dwell/blink tuning.
+
+\section*{Acknowledgment}
+The authors thank their project guide, Ms. Arya Thalakkat, the project coordinators, the Head of the Department, and Vimal Jyothi Engineering College, Chemperi, for guidance and laboratory facilities.
+
+\begin{thebibliography}{00}
+\bibitem{b1} B. Waideman and P. T. A. Junior, ``Augmentative and alternative communication using eye tracking and word recommendation using language models,'' \textit{IEEE Latin Amer. Trans.}, vol. 23, no. 8, pp. 637--645, 2025.
+\bibitem{b2} I. M. Mohammed and N. A. M. Isa, ``Contrast limited adaptive local histogram equalization method for poor contrast image enhancement,'' \textit{IEEE Access}, vol. 13, 2025.
+\bibitem{b3} W. Kurdthongmee \textit{et al.}, ``High-accuracy iris center localization using MediaPipe keypoints and Xception-based deep regression,'' \textit{IEEE Access}, vol. 13, 2025.
+\bibitem{b4} Y.-W. Lin \textit{et al.}, ``VoiceTalk: A no-code approach for creating voice-controlled smart home applications,'' \textit{IEEE Open J. Comput. Soc.}, vol. 6, 2025.
+\bibitem{b5} Y. G. Shevtsova \textit{et al.}, ``Disentangling high-paced alternating I/O in gaze-based interaction,'' \textit{IEEE Access}, vol. 13, 2025.
+\bibitem{b6} X. Zhang \textit{et al.}, ``Low-cost webcam-based gaze tracking for augmentative and alternative communication systems,'' \textit{IEEE Trans. Human-Mach. Syst.}, vol. 54, no. 2, pp. 210--221, 2024.
+\bibitem{b7} M. F. Alrahmawy \textit{et al.}, ``Real-time eye-gaze tracking system using deep facial landmarks and iris localization for assistive devices,'' \textit{IEEE Access}, vol. 11, pp. 45210--45223, 2023.
+\bibitem{b8} P. Costa \textit{et al.}, ``Optimizing dwell-time thresholds in eye-gaze controlled interfaces for motor-impaired users,'' \textit{ACM Trans. Access. Comput.}, vol. 17, no. 1, pp. 1--19, 2024.
+\bibitem{b9} K. Patel \textit{et al.}, ``Illumination-robust pupil localization using CLAHE and edge detection in night-time assistive systems,'' \textit{Comput. Biol. Med.}, vol. 165, p. 107412, 2023.
+\bibitem{b10} T. Alshammari \textit{et al.}, ``An IoT-based smart assistive living system utilizing ESP32 and cloud messaging for disabled individuals,'' \textit{Internet Things}, vol. 25, p. 101089, 2024.
+\bibitem{b11} R. Singh \textit{et al.}, ``Cloud-enabled telehealth architecture with Firebase for real-time patient monitoring and alert dispatch,'' \textit{IEEE Internet Things J.}, vol. 11, no. 6, pp. 9812--9823, 2024.
+\bibitem{b12} D. Mardanbegi \textit{et al.}, ``Personalized calibration techniques for cognitive and assistive eye-tracking applications,'' \textit{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 45, no. 9, pp. 11200--11214, 2023.
+\bibitem{b13} J. Pereira \textit{et al.}, ``Interactive gaze-to-speech frameworks for locked-in patients in intensive care units,'' \textit{Sensors}, vol. 23, no. 14, p. 6425, 2023.
+\bibitem{b14} A. Kumar \textit{et al.}, ``Design and evaluation of a multimodal assistive home automation system for paralytic patients,'' \textit{IEEE Consum. Electron. Mag.}, vol. 12, no. 4, pp. 78--87, 2023.
+\bibitem{b15} Z. Huang \textit{et al.}, ``Robust appearance-based gaze tracking with real-time head pose compensation using facial meshes,'' \textit{Expert Syst. Appl.}, vol. 238, p. 122150, 2024.
+\end{thebibliography}
+
+\end{document}

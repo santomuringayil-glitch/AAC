@@ -1,0 +1,87 @@
+\chapter{Results and Discussions}
+
+\section{Testing Methodology and Verification Framework}
+System validation was carried out across four practical verification layers matching the implemented architecture:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Tier 1 (Core Python Syntax \& Algorithmic Unit Verification):} Compilation verification (\texttt{py\_compile}) across \texttt{eye\_gaze.py} and \texttt{firebase\_sync.py}, combined with unit evaluations of \texttt{fit\_model} 16-dot Ridge cross-validation, \texttt{GazeSmoother} jitter suppression, \texttt{light\_gamma} / \texttt{enhance\_frame} dim-light recovery, and \texttt{MedicationStore} 12-hour AM/PM time parsing.
+    \item \textbf{Tier 2 (Flask Web Server \& Endpoint Verification):} Route inventory and functional testing over the 79 Flask routes serving \texttt{/}, \texttt{/caregiver}, \texttt{/mobile}, \texttt{/setup}, \texttt{/emulator}, AM/PM medication CRUD endpoints (\texttt{/api/medications}, \texttt{/api/medications/<id>}), family calling contacts (\texttt{/api/family\_members}), and remote patient Lock/Unlock toggles.
+    \item \textbf{Tier 3 (BLE Smart-Home Protocol Validation):} Verification of the Nordic UART GATT commands (\texttt{'1'}, \texttt{'2'}, \texttt{'3'}, \texttt{'5'}, \texttt{'a'}, \texttt{'0'}) via \texttt{test.py} (\texttt{ble\_control.py}), \texttt{BleRoom}, and \texttt{SmartHomeBleManager.kt}.
+    \item \textbf{Tier 4 (Android APK Build \& Live UI/Alarm Verification):} Gradle debug build of \texttt{ET\_AAC\_Caregiver} (\texttt{app-debug.apk}, 17,269,793 bytes) and ADB/UI Automator verification across the Android application's five tabs (\textit{Alerts}, \textit{Ops}, \textit{Family}, \textit{Smart Home}, \textit{Profile}), foreground \texttt{AlertMonitorService}, AM/PM Edit/Pause/Delete flows, soft-keyboard scroll focus stability, and looping medication alarm dismissal (\textit{STOP ALARM}).
+\end{enumerate}
+
+\section{Implementation Results}
+
+\subsection{Algorithmic Vision, Calibration, and Backend Benchmarks}
+Table~\ref{tab:bench_results} summarizes direct measurements captured from the Python core modules, gaze calibration artifacts, and Android APK build pipeline. On a controlled 16-dot calibration test dataset spanning 12 ocular and head-pose features, \texttt{fit\_model} automatically selected Model 4 (\textit{MediaPipe + CLAHE iris}) with a leave-one-dot-out CV RMSE of \textbf{0.02915} (2.92\% normalized screen error), while an on-disk saved webcam user profile (\texttt{eye\_profile.json}) recorded Model 6 (\textit{all features}) at \textbf{0.13808} (13.81\% CV error). Under simulated dim-frame testing (mean $L^* = 27.0$), \texttt{light\_gamma} selected $\gamma = 0.450$ and \texttt{enhance\_frame} restored mean luminance to $L^* = 103.0$ ($3.8\times$ recovery). With $\alpha = 0.13$, \texttt{GazeSmoother} lowered frame-to-frame gaze jitter standard deviation from $0.02669$ to $0.00306$ ($8.71\times$ noise reduction).
+
+\begin{table}[htbp]
+    \centering
+    \caption{Measured Module and Algorithmic Performance Benchmarks}
+    \label{tab:bench_results}
+    \begin{tabularx}{\textwidth}{@{}>{\bfseries}l l X@{}}
+        \toprule
+        Component & Observed Result & Verification Notes \\
+        \midrule
+        Backend Syntax & Pass & \texttt{py\_compile} clean on \texttt{eye\_gaze.py} \& \texttt{firebase\_sync.py} \\
+        Flask API Surface & 79 routes & Patient, Caregiver, Mobile, Emulator, Auth, Meds, BLE, Calls \\
+        16-Dot Model (Synthetic) & CV RMSE = 0.02915 & \texttt{fit\_model} chose Kind 4 (\textit{MediaPipe + CLAHE iris}) \\
+        Saved Profile Calibration & CV RMSE = 0.13808 & Stored in \texttt{eye\_profile.json} (Kind 6, \textit{all features}) \\
+        Low-Light Recovery & $L^*: 27.0 \to 103.0$ & \texttt{light\_gamma} $= 0.450$ + bilateral denoise + CLAHE \\
+        Gaze Jitter Reduction & $8.71\times$ reduction & \texttt{GazeSmoother} ($\alpha=0.13$): std $0.02669 \to 0.00306$ \\
+        12-Hour Time Parser & \texttt{21:30} $\leftrightarrow$ \texttt{09:30 PM} & \texttt{MedicationStore.\_parse\_hhmm} \& \texttt{\_format\_12h} \\
+        Android APK Build & 17,269,793 bytes & \texttt{ET\_AAC\_Caregiver/app/build/outputs/apk/debug/app-debug.apk} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Patient, Caregiver Web, and Android UI Results}
+Figure~\ref{fig:patient_dash} shows the updated Patient Communication Terminal featuring live camera feedback, six large accessible category cards (\textit{Needs}, \textit{Comfort}, \textit{Room}, \textit{Feelings}, \textit{People}, \textit{Answers}), top-bar controls for \textit{Step/Pointer} mode, \textit{Blink/Gaze} select, \textit{Calibrate eyes}, \textit{Check accuracy}, \textit{Re-centre}, \textit{Call Caregiver / Family}, and \textit{Lock}, alongside always-accessible \textit{I NEED HELP NOW} and room toggles (\textit{Light 1}, \textit{Light 2}, \textit{Fan}).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{patient_dashboard.png}
+    \caption{Updated Patient Communication Terminal Interface}
+    \label{fig:patient_dash}
+\end{figure}
+
+Figure~\ref{fig:caregiver_web} shows the Caregiver Web Console (\texttt{/caregiver}) displaying live patient and system telemetry, accessibility tuning sliders (dwell hold, TTS speech speed, smoothing $\alpha$, confirmation frames, CLAHE toggle), BLE smart-home control (\texttt{AAC-Room}), and caregiver supervisory tools.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{caregiver_console.png}
+    \caption{Caregiver Web Console Showing Live Telemetry, Accessibility Sliders, and BLE Controls}
+    \label{fig:caregiver_web}
+\end{figure}
+
+Figure~\ref{fig:android_app} shows the native Android Caregiver Companion App (\texttt{ET\_AAC\_Caregiver}) executing live on the Android Emulator: Figure~\ref{fig:android_app}(a) highlights AM/PM medication scheduling with inline \textit{Edit}, \textit{Pause}, and \textit{Delete} controls, while Figure~\ref{fig:android_app}(b) demonstrates the synchronized looping medication alarm banner (\textit{STOP ALARM}) paired with a high-priority system alarm notification when the assigned medication minute arrives.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{minipage}[t]{0.46\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{android_caregiver_controls.png}
+        \par\vspace{4pt}\small (a) AM/PM Medication Scheduler (Edit/Pause/Delete)
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.46\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{android_caregiver_alarm.png}
+        \par\vspace{4pt}\small (b) Looping Medication Alarm and STOP ALARM Banner
+    \end{minipage}
+    \caption{Native Android Caregiver Application (\texttt{ET\_AAC\_Caregiver}) Verified on Emulator}
+    \label{fig:android_app}
+\end{figure}
+
+\section{Discussion}
+Moving from the initial 19-tile dense grid to a six-category hierarchical board substantially reduced inadvertent gaze misses on consumer webcams, because each tile occupies a generous screen region tolerant of residual calibration error ($\sim 3\text{--}14\%$). Pairing standard BLE GATT (\texttt{AAC-Room}) with optional PC (\texttt{bleak}) and phone (\texttt{SmartHomeBleManager}) bridges removed fragile router/IP dependencies, while local-first JSON/JSONL fallbacks ensured medication alarms, smart-home toggles, and caregiver notifications stayed responsive even when external cloud connections throttled or dropped.
+
+\section{Limitations and Debugging Observations}
+During iterative system engineering and live verification, four practical challenges were identified and resolved or characterized:
+
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Cloud Firestore Quota Limits (\texttt{429 Quota exceeded}) and Ghost Records:} Under rapid polling or free-tier quota exhaustion, Firestore writes could queue or reject deletes while background listeners re-populated cached lists. Implementing hybrid local persistence (\texttt{medications.json}), background write queuing, and \texttt{\_deleted\_med\_ids} deletion tombstones prevented deleted medication reminders from reappearing.
+    \item \textbf{Android Emulator Socket Drops and UI Banner Layout Shifts:} Under QEMU user-mode networking (\texttt{10.0.2.2}), brief HTTP stream drops triggered premature \textit{Reconnecting...} banners that shifted scrollable buttons. Upgrading \texttt{AacApiClient} to 4-attempt exponential backoff with \texttt{Connection: close} and debouncing offline detection to 6 consecutive poll failures stabilized UI layout during interaction.
+    \item \textbf{Soft-Keyboard Focus Scroll Snap-Back:} Keeping compose focus active after closing the Android soft keyboard caused \texttt{BringIntoViewRequester} to snap \texttt{LazyColumn} scrolls back toward top text fields. Tracking IME visibility inside \texttt{bringIntoViewOnFocus()} to invoke \texttt{focusManager.clearFocus()} upon keyboard dismissal resolved downward scrolling across all tabs.
+    \item \textbf{Webcam Sensitivity to Extreme Lighting and Head Motion:} Even with gamma recovery, CLAHE refinement, and 3D head-pose terms, steep off-axis head turns or severe backlighting can push single-camera MediaPipe landmarks past optimal bounds, making good frontal illumination and occasional 1-dot \texttt{Z} re-centering beneficial in daily use.
+\end{enumerate}
