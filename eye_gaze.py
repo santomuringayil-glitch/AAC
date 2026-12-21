@@ -300,6 +300,21 @@ BLE_KEYS = {"light1": "1", "light2": "2", "fan": "3"}          # room_control.in
 DEVICE_ALIAS = {"light": "light1"}                             # an old menu.json that says "light" still works
 
 
+def _preload_win32_cpp_runtime():
+    """Preload Windows System32 VC++ runtime before winrt/bleak imports its older bundled msvcp140.dll."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        sys32 = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
+        for dll in ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"):
+            p = os.path.join(sys32, dll)
+            if os.path.exists(p):
+                ctypes.WinDLL(p)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 class BleRoom:
     """ONE Bluetooth connection to the ESP32 ("AAC-Room") that carries all three room devices (Light 1, Light 2, Fan).
     It runs in its own thread, finds the ESP32, connects, and reconnects by itself if the link drops."""
@@ -411,6 +426,7 @@ class BleRoom:
                 await asyncio.sleep(0.05)
 
     async def _main(self):
+        _preload_win32_cpp_runtime()
         try:
             from bleak import BleakClient, BleakScanner
         except ImportError:
@@ -822,7 +838,13 @@ class Backend:
         self.ble = None                                 # the Bluetooth link to the ESP32 (None = --no-ble)
         if ble_name:
             self.ble = BleRoom(ble_name, lambda text: self.log_event("ble", text))
-            self.ble.start()
+            self.ble.state = "waiting for tracker startup ..."
+            def _delayed_ble_start():
+                if self.ble and not self.ble._stop:
+                    self.ble.start()
+            self._ble_timer = threading.Timer(4.0, _delayed_ble_start)
+            self._ble_timer.daemon = True
+            self._ble_timer.start()
         if use_core:
             import aac_system as core
             self.rt = core.Runtime(sim=True, tts=tts)
@@ -6957,7 +6979,11 @@ async function submitPatientLogin() {
   });
   const data = await res.json();
   if (!data.ok) errEl.textContent = data.error || 'Invalid email or password.';
-  else document.getElementById('pat-auth-pass').value = '';
+  else {
+    document.getElementById('pat-auth-pass').value = '';
+    const pm = document.getElementById('pat-auth-modal');
+    if (pm) pm.style.display = 'none';
+  }
 }
 async function submitPatientRegister() {
   getAudio();
@@ -10662,14 +10688,16 @@ async function boostEmu(){
                 return jsonify({"ok": False, "error": "Too many wrong tries - wait %d s." % (int(wait) + 1)})
             if not em or not pw:
                 return jsonify({"ok": False, "error": "Enter both Caregiver Email and Password."})
-            store = self._ensure_store(timeout=6.0)
+            store = self._ensure_store(timeout=2.0)
             fb_ok = bool(store and getattr(store, "ok", False))
             if fb_ok:
                 prev_cg = str(self.link.cfg.get("caregiver_id") or store.caregiver_id or "")
+                prev_pat = str(self.link.cfg.get("patient_id") or store.patient_id or "")
                 other_unlocked = self.cg_unlocked if role_clean == "patient" else self.patient_unlocked
                 status, prof = store.verify_caregiver(em, pw, _pin_digest, require_email=True, sync_on_match=False)
                 if status == "ok":
                     new_cg = str(prof.get("caregiver_id") or "")
+                    new_pat = str(prof.get("patient_id") or "")
                     if other_unlocked and prev_cg and new_cg and prev_cg != new_cg:
                         other_label = "Caregiver Console" if role_clean == "patient" else "Patient Page"
                         return jsonify({
@@ -10677,9 +10705,18 @@ async function boostEmu(){
                             "error": "%s is currently signed in under another caregiver (%s). One caregiver only has one patient — lock %s first to switch accounts." % (
                                 other_label, self.link.cfg.get("caregiver_name", prev_cg), other_label),
                         })
-                    store.sync_active_pair(new_cg, prof.get("patient_id"))
+                    same_pair = bool(new_cg and new_cg == prev_cg and (not new_pat or new_pat == prev_pat))
+                    if same_pair:
+                        if getattr(store, "_fs", None) is not None and hasattr(store, "_queue"):
+                            store._queue(lambda i=new_cg: store._caregiver(i).set({"last_login_at": store._fs.SERVER_TIMESTAMP}, merge=True))
+                        cg_prof = dict(prof)
+                        pat_prof = dict(getattr(store, "patient_profile", {}) or {})
+                    else:
+                        store.sync_active_pair(new_cg, prof.get("patient_id"))
+                        cg_prof = store.caregiver_profile
+                        pat_prof = store.patient_profile
                     save_pin(pw)
-                    self._apply_synced_pair(store.caregiver_profile, store.patient_profile, reset_messages=(prev_cg != new_cg))
+                    self._apply_synced_pair(cg_prof, pat_prof, reset_messages=(prev_cg != new_cg))
                     if role_clean == "patient":
                         self.patient_unlocked = True
                         self._log_patient_op("patient_login", "Patient terminal signed in (%s)" % (prof.get("email") or em), source="auth")
@@ -11447,6 +11484,7 @@ def main():
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:  # noqa: BLE001
         pass
+    _preload_win32_cpp_runtime()
     try:
         backend = Backend(use_core=args.core, tts=not args.no_tts, ble_name=None if args.no_ble else args.ble_name)
     except ImportError:
