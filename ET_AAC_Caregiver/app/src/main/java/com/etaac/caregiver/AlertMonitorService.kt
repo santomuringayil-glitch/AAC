@@ -429,7 +429,7 @@ class AlertMonitorService : Service() {
                         }
                     }
                 }
-                delay(1000L)
+                delay(350L)
             }
         }
     }

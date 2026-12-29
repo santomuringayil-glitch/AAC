@@ -136,8 +136,8 @@ PROFILE_VERSION = 2
 PROC_WIDTH = 640                       # MediaPipe runs faster on 640px wide while refine_iris still uses full-res 720p eye crops
 
 # eye tracking tuning
-CLOSE_DELTA, OPEN_DELTA = 0.35, 0.20   # eyes count as closed at (open-level + 0.35), open again below (+0.20)
-UPDATE_DELTA = 0.30                    # gaze point only updates while the eyes are not shut (looking down lowers the lids a bit)
+CLOSE_DELTA, OPEN_DELTA = 0.34, 0.22   # eyes count as closed at (open-level + 0.34), open again below (+0.22)
+UPDATE_DELTA = 0.22                    # gaze point freezes earlier as eyelids close so half-blinks do not pull gaze off-target
 DWELL_TIME = 2.0                       # GAZE SELECT: keep looking at one option this long (s) and it is selected
 DWELL_RANGE = (1.0, 3.5)               # configurable dwell hold range (s)
 MED_FILE = os.path.join(HERE, "medications.json")               # local medication reminders (also synced to Firebase when connected)
@@ -164,29 +164,29 @@ def normalize_phone(raw, default_cc="+91"):
 DWELL_LOCK = 1.5                       # no new selection for this long (s) after a selection
 DWELL_BLINK_GRACE = 0.8                # eyes shut / gaze lost this long (s) - a normal blink - only PAUSES the 2 s; longer restarts it
 BLINK_SELECT = 0.2                     # BLINK SELECT: eyes kept closed this long (s) select the highlighted option (a normal blink is shorter)
-BLINK_GAP = 0.2                        # ... a flicker of "eyes open" shorter than this (s) does not restart the closing time
-SWITCH_HOLD = 0.45                     # the highlight only LEAVES an option after the gaze stayed elsewhere this long (s)
+BLINK_GAP = 0.10                       # ... a flicker of "eyes open" shorter than this (s) does not restart the closing time
+SWITCH_HOLD = 0.20                     # the highlight only LEAVES an option after the gaze stayed elsewhere this long (s)
 BLINK_MIN = 0.06                       # shortest eye closing (s) that is counted as a blink (eye meter / recording only)
 FACE_LOST_AS_CLOSED = 2.0              # eyes shut can hide the face: up to this long it still counts as "closed"
 SMOOTH_ALPHA, ALPHA_RANGE = 0.14, (0.05, 0.60)   # pointer smoothing: new = old + alpha*(measured-old). Lower = steadier but slower
-CONFIRM_FRAMES, CONFIRM_RANGE = 4, (1, 15)       # the highlight only jumps after the gaze stayed on a new option this many camera frames
-SNAP_PX, HYST_PX = 48, 28              # gaze in a gap snaps to the nearest option within SNAP_PX; the highlight only leaves
+CONFIRM_FRAMES, CONFIRM_RANGE = 3, (1, 15)       # the highlight only jumps after the gaze stayed on a new option this many camera frames
+SNAP_PX, HYST_PX = 64, 22              # gaze in a gap snaps to the nearest option within SNAP_PX; the highlight only leaves
                                        # the current option when another is HYST_PX deeper (no flicker on borders)
 AUTO_RECENTRE = True                   # after a break (face lost / eyes shut) the pointer is re-centred when the person is back
 AUTO_RECENTRE_AFTER = 8.0              # a break = face not seen / eyes shut for at least this long (s)
 AUTO_RECENTRE_BACK = 1.0               # ... and the face must be back, steady, this long (s) before the red dot appears
 AUTO_RECENTRE_MAX_SHIFT = 0.20        # an automatic re-centre that would move the pointer more than this (fraction of the window) is NOT applied
 AUTO_RECENTRE_GAP = 30.0               # at most one automatic re-centre per this many seconds
-PRE_CLOSE = (0.55, 0.10)               # a select uses what the eyes rested on from 0.55 s to 0.10 s BEFORE they began to close
-STEP_FIRST, STEP_REPEAT = 0.25, 0.60   # step mode: wait this long (s) before the first step / between repeated steps
+PRE_CLOSE = (0.35, 0.08)               # a select uses what the eyes rested on from 0.35 s to 0.08 s BEFORE they began to close
+STEP_FIRST, STEP_REPEAT = 0.22, 0.70   # step mode: settle confirmation (s) before first step / deliberate pace between in-row steps
 CAL_OUTLIER = 3.0                      # calibration: drop samples further than this many "floors" from the dot's median
 CAL_SETTLE, MIN_SAMPLES = 0.30, 6      # calibration: settle time per dot, samples needed per dot
-CAL_FIX_WIN, CAL_FIX_TOL = 0.45, 2.8   # calibration: the eyes + head must stay this steady (in "floors") over 0.45 s before a dot counts
-CAL_HOLD_TOL = 2.2                     # calibration: over the whole hold time 90 % of the frames must stay this close (in "floors") to the dot's median
+CAL_FIX_WIN, CAL_FIX_TOL = 0.45, 3.4   # calibration: the eyes + head must stay this steady (in "floors") over 0.45 s before a dot counts
+CAL_HOLD_TOL = 3.2                     # calibration: over the whole hold time 90 % of the frames must stay this close (in "floors") to the dot's median
 CAL_GRACE = 0.3                        # calibration: a glitch shorter than this (s) does not restart the dot
 CAL_MOVE = 0.8                         # calibration: when the dot moved, the eyes must have moved at least this much (in "floors")
-CAL_CHECK_FROM = 4                     # calibration: from dot 5 check horizontal fit, from dot 7 check full 2D gaze fit
-CAL_CHECK_ERR = (0.22, 0.26)           # ... allowed miss (fraction of the window) for dots 7-12 / dots 13-16 (bottom row);  None = switch the check off
+CAL_CHECK_FROM = 6                     # calibration: wait until 6 dots span 2 rows before fitting earlier-dot model check
+CAL_CHECK_ERR = (0.25, 0.30)           # ... allowed miss (fraction of the window) for mid / bottom rows; None = switch off
 VER_STEADY = 0.10                      # accuracy check: the pointer must rest this steadily (fraction of the window) on each dot
 VER_ACCEPT = 0.25                      # accuracy check: a dot only counts when the pointer is at most this far (fraction of the window) from it
 VER_TRIES = 3                          # accuracy check: after this many rejected tries a dot is taken as it is (the check MEASURES the error,
@@ -228,6 +228,7 @@ ROLE_TEXT = {"patient": "Patient", "caregiver": "caregiver"}
 OPTIONS = [
     dict(category="Needs", label="I need water"), dict(category="Needs", label="I am hungry"),
     dict(category="Needs", label="I need the toilet"), dict(category="Needs", label="I need my medicine"),
+    dict(category="Needs", label="Yes"), dict(category="Needs", label="No"),
     dict(category="Comfort", label="I am in pain", urgent=True),
     dict(category="Comfort", label="Please change my position"),
     dict(category="Room", label="Light 1", device="light1"), dict(category="Room", label="Light 2", device="light2"),
@@ -236,7 +237,7 @@ OPTIONS = [
     dict(category="Feelings", label="I am tired"),
     dict(category="People", label="Call Caregiver", call=True),
     dict(category="People", label="Call Family", call=True),
-    dict(category="Answers", label="Yes"), dict(category="Answers", label="No"),
+    dict(category="Emergency", label="Emergency", urgent=True, sos=True),
 ]
 
 
@@ -1383,7 +1384,7 @@ def enhance_frame(frame, clahe, gamma=1.0):
     lum = float(l[h // 6:5 * h // 6:4, w // 4:3 * w // 4:4].mean())      # the face is usually in the middle
     dim = gamma < DARK_GAMMA
     if dim:
-        l = cv2.bilateralFilter(l, 5, 14 + 70 * (1.0 - gamma), 3)
+        l = cv2.GaussianBlur(l, (3, 3), 0)
     if gamma < 0.99:
         l = cv2.LUT(l, gamma_lut(gamma))
     clahe.setClipLimit(CLAHE_CLIP if not dim else 1.4)
@@ -1391,9 +1392,9 @@ def enhance_frame(frame, clahe, gamma=1.0):
     return cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2BGR), lum
 
 
-def refine_iris(gray, lm, iris_idx, ring, contour, w, h, clahe_roi=None, denoise=False):
-    """Second opinion on the iris centre. Crops the eye, upsamples it, applies a local CLAHE, keeps only the pixels
-    inside the eyelid outline and near MediaPipe's iris, and returns the centre of the DARK mass (iris + pupil)
+def refine_iris(gray, lm, iris_idx, ring, contour, w, h, clahe_roi=None, denoise=False, gamma=1.0):
+    """Second opinion on the iris centre. Crops the eye, upsamples it, applies optional gamma + local CLAHE,
+    keeps only the pixels inside the eyelid outline and near MediaPipe's iris, and returns the centre of the DARK mass
     in pixel coordinates, or None if the crop is not usable."""
     import cv2
     pts = np.array([[lm[i].x * w, lm[i].y * h] for i in contour], dtype=float)
@@ -1407,8 +1408,13 @@ def refine_iris(gray, lm, iris_idx, ring, contour, w, h, clahe_roi=None, denoise
     Y0, Y1 = int(max(0, y0 - pad)), int(min(h, y1 + pad))
     if X1 - X0 < 12 or Y1 - Y0 < 6:
         return None
+    crop = gray[Y0:Y1, X0:X1]
+    if crop.ndim == 3:
+        crop = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+    if gamma < 0.99:
+        crop = cv2.LUT(crop, gamma_lut(gamma))
     sc = ROI_WIDTH / float(X1 - X0)
-    roi = cv2.resize(gray[Y0:Y1, X0:X1], None, fx=sc, fy=sc, interpolation=cv2.INTER_CUBIC)
+    roi = cv2.resize(crop, None, fx=sc, fy=sc, interpolation=cv2.INTER_CUBIC)
     if denoise:                                           # dim light: smooth the noise BEFORE CLAHE can boost it
         roi = cv2.GaussianBlur(roi, (5, 5), 0)
     if clahe_roi is not None:
@@ -1445,7 +1451,7 @@ def refine_iris(gray, lm, iris_idx, ring, contour, w, h, clahe_roi=None, denoise
     return cx / sc + X0, cy / sc + Y0
 
 
-def extract_features(res, w, h, gray=None, clahe_roi=None, denoise=False, extra_gaze=None):
+def extract_features(res, w, h, gray=None, clahe_roi=None, denoise=False, extra_gaze=None, gamma=1.0):
     """(14 gaze features, blink score, eye aspect ratio, share of eyes refined, refined points) or None."""
     if not res.face_landmarks:
         return None
@@ -1464,8 +1470,8 @@ def extract_features(res, w, h, gray=None, clahe_roi=None, denoise=False, extra_
     v_bs = down - (g("eyeLookUpLeft") + g("eyeLookUpRight")) / 2
     ra = rb = None
     if gray is not None:
-        ra = refine_iris(gray, lm, IRIS_A, IRIS_RING_A, EYE_CONTOUR_A, w, h, clahe_roi, denoise)
-        rb = refine_iris(gray, lm, IRIS_B, IRIS_RING_B, EYE_CONTOUR_B, w, h, clahe_roi, denoise)
+        ra = refine_iris(gray, lm, IRIS_A, IRIS_RING_A, EYE_CONTOUR_A, w, h, clahe_roi, denoise, gamma)
+        rb = refine_iris(gray, lm, IRIS_B, IRIS_RING_B, EYE_CONTOUR_B, w, h, clahe_roi, denoise, gamma)
     mpa = (lm[IRIS_A].x * w, lm[IRIS_A].y * h)
     mpb = (lm[IRIS_B].x * w, lm[IRIS_B].y * h)
     ha, va = _ratio_pt(lm, mpa[0], mpa[1], EYE_A, w, h)
@@ -1499,21 +1505,23 @@ def extract_features(res, w, h, gray=None, clahe_roi=None, denoise=False, extra_
     return x, blink, ear, ((ra is not None) + (rb is not None)) / 2.0, [pt for pt in (ra, rb) if pt]
 
 
-# ---- calibration model: ridge regression + CV-selected RBF warp correction across 12 candidate feature sets
+# ---- calibration model: ridge regression + CV-selected RBF warp correction across 13 candidate feature sets
 KIND_IDX = {0: [0, 1, 2, 3, 6, 7], 1: [0, 1, 2, 3, 6, 7, 8, 9], 2: [0, 1, 2, 3, 6, 7], 3: [0, 1, 4, 5, 6, 7],
             4: [0, 1, 2, 3, 4, 5, 6, 7], 5: [0, 1, 4, 5, 6, 7], 6: list(range(10)),
             7: [0, 1, 6, 7, 8, 9, 10, 11], 8: list(range(12)),
-            9: [0, 1, 6, 7, 10, 11], 10: [0, 1, 6, 7, 10, 11, 12, 13], 11: list(range(14))}
+            9: [0, 1, 6, 7, 10, 11], 10: [0, 1, 6, 7, 10, 11, 12, 13], 11: list(range(14)),
+            12: [0, 1, 6, 7, 10, 11, 12, 13]}
 KIND_QUAD = {2: [0, 1, 2, 3], 5: [0, 1, 4, 5], 7: [0, 1, 10, 11], 8: [0, 1, 10, 11],
-             9: [0, 1, 10, 11], 10: [10, 11, 12, 13], 11: [0, 1, 12, 13]}
+             9: [0, 1, 10, 11], 10: [10, 11, 12, 13], 11: [0, 1, 12, 13], 12: [0, 1, 10, 11]}
 KIND_HEAD_INTER = {7: (10, 11, True), 8: (10, 11, True),
-                   9: (10, 11, False), 10: (12, 13, False), 11: (12, 13, True)}
+                   9: (10, 11, False), 10: (12, 13, False), 11: (12, 13, True), 12: (10, 11, False)}
 KIND_NAMES = {0: "MediaPipe iris", 1: "MediaPipe iris + head position", 2: "MediaPipe iris, curved",
               3: "CLAHE iris", 4: "MediaPipe + CLAHE iris", 5: "CLAHE iris, curved", 6: "all features",
               7: "Roll-aligned iris + head interaction", 8: "Full fused + roll + head interaction",
               9: "Posture-invariant roll iris + head pose",
               10: "MobileOne ONNX gaze + roll iris (posture-invariant)",
-              11: "Full MobileOne ONNX + fused landmark ensemble"}
+              11: "Full MobileOne ONNX + fused landmark ensemble",
+              12: "Curved roll iris + blendshapes + ONNX gaze"}
 MODEL_VERSION = 6
 
 
@@ -1593,7 +1601,7 @@ def fit_model(X, Y, groups=None):
         if max(KIND_IDX[kind]) >= X.shape[1]:
             continue
         F = np.array([feat_vec(x, kind) for x in X])
-        for lam in (0.3, 1.0, 3.0, 10.0):
+        for lam in (0.15, 0.4, 1.0, 2.5, 6.0, 12.0):
             errs, oof_preds, oof_idx = [], [], []
             for gid in uniq_g:
                 tr = groups != gid
@@ -1611,30 +1619,36 @@ def fit_model(X, Y, groups=None):
     cv, kind, lam, F_best, oof_preds, oof_idx = best if best else (1.0, 0, 3.0, None, [], [])
     m = _ridge(F_best if F_best is not None else np.array([feat_vec(x, kind) for x in X]), Y, kind, lam)
     # check if adding a light 2D screen-space RBF residual lowers leave-one-dot-out CV error even further
+    diff = np.concatenate([oof_preds[g_idx] - Y[oof_idx[g_idx]] for g_idx in range(len(oof_preds))], axis=0) if oof_preds else np.zeros((0, 2))
     best_rbf_cv, best_sigma, best_reg = cv, None, 0.08
     if len(uniq_g) >= 8 and len(oof_preds) == len(uniq_g):
         dot_map = {}
         for g_idx, gid in enumerate(uniq_g):
             mask_g = groups == gid
             dot_map[gid] = (oof_preds[g_idx].mean(axis=0), Y[mask_g].mean(axis=0))
-        for sigma in (0.22, 0.32, 0.45):
-            for reg in (0.06, 0.15):
-                rbf_sq = []
+        for sigma in (0.18, 0.26, 0.36, 0.48):
+            for reg in (0.05, 0.12):
+                rbf_sq, rbf_diffs = [], []
                 for g_idx, gid in enumerate(uniq_g):
                     other_P = np.array([dot_map[og][0] for og in uniq_g if og != gid])
                     other_Y = np.array([dot_map[og][1] for og in uniq_g if og != gid])
                     rbf_tr = _rbf_fit(other_P, other_Y - other_P, sigma, reg=reg)
                     p_corr = np.array([p + _rbf_eval(rbf_tr, p) for p in oof_preds[g_idx]])
-                    rbf_sq.append(((p_corr - Y[oof_idx[g_idx]]) ** 2).sum(1))
+                    d_g = p_corr - Y[oof_idx[g_idx]]
+                    rbf_diffs.append(d_g)
+                    rbf_sq.append((d_g ** 2).sum(1))
                 rbf_cv = float(np.sqrt(np.concatenate(rbf_sq).mean()))
-                if rbf_cv < best_rbf_cv * 0.96:
+                if rbf_cv < best_rbf_cv * 0.985:
                     best_rbf_cv, best_sigma, best_reg = rbf_cv, sigma, reg
+                    diff = np.concatenate(rbf_diffs, axis=0)
     if best_sigma is not None:
         all_P = np.array([_predict_base(m, X[groups == gid]).mean(axis=0) for gid in uniq_g])
         all_Y = np.array([Y[groups == gid].mean(axis=0) for gid in uniq_g])
         m["rbf"] = _rbf_fit(all_P, all_Y - all_P, best_sigma, reg=best_reg)
         cv = best_rbf_cv
-    m["cv"], m["ver"] = cv, MODEL_VERSION
+    cv_x = float(np.sqrt((diff[:, 0] ** 2).mean())) if len(diff) else float(cv)
+    cv_y = float(np.sqrt((diff[:, 1] ** 2).mean())) if len(diff) else float(cv)
+    m["cv"], m["cv_x"], m["cv_y"], m["ver"] = cv, cv_x, cv_y, MODEL_VERSION
     return m
 
 
@@ -1700,7 +1714,7 @@ class GazeSmoother:
     A big jump (more than 30 % of the window) is followed fast so a real look across the screen is not slowed.
     In simulations with webcam-like noise alpha 0.15 gave 4-6x less jitter than the previous filter at ~0.25 s lag."""
 
-    def __init__(self, alpha=SMOOTH_ALPHA, radius=0.045, release=0.075, frames=5, median=5):
+    def __init__(self, alpha=SMOOTH_ALPHA, radius=0.024, release=0.045, frames=4, median=3):
         self.alpha, self.radius, self.release, self.frames, self.median = alpha, radius, release, frames, median
         self.noise_scale = 1.0                 # < 1 in dim light (noisier measurements): smooth a bit more
         self.reset()
@@ -1713,8 +1727,8 @@ class GazeSmoother:
         now = time.monotonic() if t is None else t
         x_arr = np.asarray(x, float)
         ref = self.lock if self.lock is not None else self.y
-        if ref is not None and float(np.linalg.norm(x_arr - ref)) > 0.22:
-            if self.gate_prev is not None and float(np.linalg.norm(x_arr - self.gate_prev)) < 0.14:
+        if ref is not None and float(np.linalg.norm(x_arr - ref)) > 0.38:
+            if self.gate_prev is not None and float(np.linalg.norm(x_arr - self.gate_prev)) < 0.22:
                 self.gate_n += 1                          # 2 consistent saccade frames: follow immediately instead of freezing
             else:
                 self.gate_n = 1
@@ -1725,7 +1739,7 @@ class GazeSmoother:
         else:
             self.gate_n, self.gate_prev = 0, None
         self.raw.append((now, x_arr))
-        while len(self.raw) > 1 and now - self.raw[0][0] > 0.25:      # responsive median window
+        while len(self.raw) > 1 and now - self.raw[0][0] > 0.16:      # responsive median window
             self.raw.popleft()
         m = np.median(np.array([v for _, v in self.raw]), axis=0)
         dt = 1 / 30.0 if self.t_last is None else min(max(now - self.t_last, 0.01), 0.5)
@@ -1733,12 +1747,12 @@ class GazeSmoother:
         if self.y is None:
             self.y = m
         else:
-            base = max(float(self.alpha) * self.noise_scale, 0.03)
+            base = max(float(self.alpha) * self.noise_scale, 0.06)
             d = float(np.linalg.norm(m - self.y))
-            self.jump_n = self.jump_n + 1 if d > 0.22 else 0
-            a = min(0.65, base * (0.5 + d / 0.045))       # tiny jitter: smooth steadily; real moves: follow fast
-            if d > 0.22:                                  # confirmed gaze shift across tiles follows rapidly
-                a = 0.65 if self.jump_n >= 2 else base
+            self.jump_n = self.jump_n + 1 if d > 0.12 else 0
+            a = min(0.80, base * (0.7 + d / 0.032))       # tiny jitter: smooth steadily; real moves: follow fast
+            if d > 0.12:                                  # confirmed gaze shift across tiles follows rapidly
+                a = 0.80 if self.jump_n >= 2 else min(0.50, base * 2.2)
             a = 1.0 - (1.0 - a) ** (dt * 30.0)                        # same smoothing at 10 fps and at 30 fps
             self.y = self.y + a * (m - self.y)
         y = self.y
@@ -1775,6 +1789,7 @@ class EyeTracker(threading.Thread):
         self.closed, self.close_t, self.last_seen = False, 0.0, 0.0
         self.last_blink, self.blink_count = 0.0, 0
         self.pointer = None
+        self.gaze_eye = None
         self.cal = {"active": False, "index": 0, "total": 0, "target": None, "message": "", "recenter": False,
                     "verify": False, "ok": False, "progress": 0.0}
         self._cal, self._ver, self.last_cal_message = None, None, ""
@@ -1794,7 +1809,7 @@ class EyeTracker(threading.Thread):
     def snapshot(self):
         with self.lock:
             return {"ready": self.ready, "error": self.error, "face": self.face, "blink": self.blink,
-                    "closed": self.closed, "pointer": self.pointer, "calibrated": self.model is not None,
+                    "closed": self.closed, "pointer": self.pointer, "gaze_eye": self.gaze_eye, "calibrated": self.model is not None,
                     "cal": dict(self.cal), "cal_message": self.last_cal_message, "fps": self.fps, "read_ms": self.read_ms, "proc_ms": self.proc_ms,
                     "frame_size": self.frame_size, "last_frame": self.last_frame_t,
                     "bright": self.bright, "face_w": self.face_w,
@@ -1804,6 +1819,8 @@ class EyeTracker(threading.Thread):
                     "model_name": KIND_NAMES.get(int(self.model["kind"])) if self.model is not None else None,
                     "close_dur": max(0.0, self.last_frame_t - self.close_t) if self.closed else 0.0,   # frame time: a camera stall is not a long close
                     "accuracy": float(self.model["cv"]) if self.model is not None and "cv" in self.model else None,
+                    "accuracy_x": float(self.model["cv_x"]) if self.model is not None and "cv_x" in self.model else None,
+                    "accuracy_y": float(self.model["cv_y"]) if self.model is not None and "cv_y" in self.model else None,
                     "saved": self.saved_at}
 
     def set_smoothing(self, alpha):
@@ -2117,20 +2134,23 @@ class EyeTracker(threading.Thread):
                 res = self.landmarker.detect_for_video(img, ts)
                 lms = res.face_landmarks[0] if res.face_landmarks else None
                 self.face_w = abs(lms[454].x - lms[234].x) if lms else 0.0
-                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if lms else None      # full-resolution eye pixels
                 dim = clahe_on and self.gamma < DARK_GAMMA
-                if gray is not None and clahe_on and self.gamma < 0.99:
-                    gray = cv2.LUT(gray, gamma_lut(self.gamma))   # same brightening for the eye crops
+                eye_gamma = self.gamma if (clahe_on and self.gamma < 0.99) else 1.0
+                ph, pw = proc.shape[:2]
                 extra_gaze = None
-                if lms and self.onnx_gaze is not None:
-                    face_crop = _crop_face_for_gaze(frame, lms, w, h)
+                with self.lock:
+                    need_onnx = (
+                        self.onnx_gaze is not None
+                        and (self._cal is not None or self.model is None or int(self.model.get("kind", 0)) in (10, 11, 12))
+                    )
+                if lms and need_onnx:
+                    face_crop = _crop_face_for_gaze(proc, lms, pw, ph)
                     if face_crop is not None:
                         try:
                             extra_gaze = self.onnx_gaze.estimate(face_crop)
                         except Exception:  # noqa: BLE001
                             extra_gaze = None
-                feats = extract_features(res, w, h, gray, self.clahe_roi if clahe_on else None, dim, extra_gaze)
-                ph, pw = proc.shape[:2]
+                feats = extract_features(res, w, h, frame if lms else None, self.clahe_roi if clahe_on else None, dim, extra_gaze, eye_gamma)
                 refined = [(rx * pw / w, ry * ph / h) for rx, ry in feats[4]] if feats else None
                 self.preview = self._make_preview(proc, lms, refined)
                 self.preview_n += 1
@@ -2183,6 +2203,7 @@ class EyeTracker(threading.Thread):
                     self.closed = False
                 if lost > 0.5:
                     self.pointer = None
+                    self.gaze_eye = None
                     self.filter.reset()
                 if self._cal:
                     self._cal_step(None, 1.0, now)
@@ -2207,6 +2228,13 @@ class EyeTracker(threading.Thread):
                 if raw is not None and not self.closed and blink < self.base + UPDATE_DELTA:
                     cur = self.filter(raw, now)
                     self.pointer = (float(cur[0]), float(cur[1]))
+                    if self.gaze_eye is None:
+                        self.gaze_eye = (float(x[0]), float(x[1]))
+                    else:
+                        self.gaze_eye = (
+                            self.gaze_eye[0] + 0.35 * (float(x[0]) - self.gaze_eye[0]),
+                            self.gaze_eye[1] + 0.35 * (float(x[1]) - self.gaze_eye[1]),
+                        )
             if self._ver:
                 self._ver_step(now)
             self._record(now, x, blink, event)
@@ -2316,10 +2344,13 @@ class EyeTracker(threading.Thread):
             raw = raw[2:]
         spread = float(np.percentile((np.abs(raw[:, :12] - np.median(raw[:, :12], axis=0)) / floor[:12]).max(axis=1), 90))
         if spread > CAL_HOLD_TOL and not lax:
-            self._cal_dot_reset(c)
-            c["reject"] = ("NOT accepted - keep your eyes and head still on the dot", now + 2.0)
-            self.cal.update(ok=False, progress=0.0, message=c["reject"][0])
-            return
+            sf = c.setdefault("spread_fails", {})
+            sf[i] = sf.get(i, 0) + 1
+            if sf[i] < 2:
+                self._cal_dot_reset(c)
+                c["reject"] = ("NOT accepted - keep your eyes and head still on the dot", now + 1.5)
+                self.cal.update(ok=False, progress=0.0, message=c["reject"][0])
+                return
         arr = self._trim(raw)
         med = np.median(arr, axis=0)
         good, why = self._cal_dot_ok(c, med, i)
@@ -2346,35 +2377,37 @@ class EyeTracker(threading.Thread):
         if c["recenter"]:                                         # re-centre accepts whatever the eyes did (outliers are
             return True, ""                                       # trimmed): the whole point is to fix a pointer that is off
         prev = c["last_med"]
-        if prev is not None and i > 0:                            # the dot moved, so the eyes must have moved too
+        mf = c.setdefault("move_fails", {})
+        if prev is not None and i > 0 and mf.get(i, 0) < 2:       # the dot moved, so the eyes must have moved too
             q = np.asarray(c["points"][i - 1], float)
             diff = med - prev
-            d = np.abs(diff) / FEATURE_FLOOR
+            floor = FEATURE_FLOOR * self.noise_mult
+            d = np.abs(diff) / floor
             dx_p, dy_p = p[0] - q[0], p[1] - q[1]
             if abs(dx_p) >= 0.25:
                 if float(d[[0, 2, 4]].max()) < CAL_MOVE:
+                    mf[i] = mf.get(i, 0) + 1
                     return False, "your eyes did not move to the red dot"
-                if (dx_p > 0 and diff[0] < -0.5 * FEATURE_FLOOR[0]) or (dx_p < 0 and diff[0] > 0.5 * FEATURE_FLOOR[0]):
+                if (dx_p > 0 and diff[0] < -0.5 * floor[0]) or (dx_p < 0 and diff[0] > 0.5 * floor[0]):
+                    mf[i] = mf.get(i, 0) + 1
                     return False, "look straight at the red dot"
-            if abs(dy_p) >= 0.25:
-                if float(d[[1, 3, 5]].max()) < 0.55 * CAL_MOVE:
+            if abs(dy_p) >= 0.25 and abs(dx_p) < 0.65:
+                if float(d[[1, 3, 5, 7]].max()) < 0.40 * CAL_MOVE:
+                    mf[i] = mf.get(i, 0) + 1
                     return False, "your eyes did not move to the red dot"
-                if dy_p > 0 and diff[1] < -0.5 * FEATURE_FLOOR[1]:
+                if dy_p > 0 and diff[1] < -0.8 * floor[1]:
+                    mf[i] = mf.get(i, 0) + 1
                     return False, "look straight at the red dot"
-        if CAL_CHECK_ERR and i >= CAL_CHECK_FROM and len(c["X"]) >= 6:      # does a model of the earlier dots agree?
+        if CAL_CHECK_ERR and i >= CAL_CHECK_FROM and len(c["X"]) >= 9:      # does a model of the earlier dots agree?
             F = np.array([feat_vec(x, 0) for x in c["X"]])
-            m = _ridge(F, np.array(c["Y"], float), 0, 0.4)
+            m = _ridge(F, np.array(c["Y"], float), 0, 2.0)
             pred = predict(m, med)
-            if i < 6:
-                if abs(float(pred[0] - p[0])) > CAL_CHECK_ERR[0]:
+            err = float(np.linalg.norm(pred - p))
+            if err > CAL_CHECK_ERR[0 if i < 12 else 1]:
+                fails = c.setdefault("fails", {})
+                fails[i] = fails.get(i, 0) + 1
+                if fails[i] < 2:
                     return False, "look straight at the red dot"
-            else:
-                err = float(np.linalg.norm(pred - p))
-                if err > CAL_CHECK_ERR[0 if i < 12 else 1]:
-                    c["fails"] = c.get("fails", {})
-                    c["fails"][i] = c["fails"].get(i, 0) + 1
-                    if err > 0.40 or not (i >= 12 and c["fails"][i] >= 3):
-                        return False, "look straight at the red dot"
         return True, ""
 
     @staticmethod
@@ -2580,7 +2613,7 @@ async function poll(){
     }
     document.getElementById('st').textContent='Live Mobile Monitor - refreshing every 1 s';
   }catch(e){document.getElementById('st').textContent='Reconnecting to patient terminal...';}
-  setTimeout(poll,1000);
+  setTimeout(poll,300);
 }
 async function sendRep(txt){
   const t=(txt||'').trim();if(!t)return;
@@ -3030,7 +3063,7 @@ class caregiverLink:
 
     def _try(self, name, fn, m):
         err = ""
-        for wait in (0, 1.5):
+        for wait in (0, 0.4):
             if wait:
                 time.sleep(wait)
             try:
@@ -3052,7 +3085,7 @@ class caregiverLink:
         if headers:
             hdrs.update(headers)
         req = urllib.request.Request(url, data=body, headers=hdrs, method="POST")
-        with urllib.request.urlopen(req, timeout=5) as r:
+        with urllib.request.urlopen(req, timeout=4) as r:
             r.read()
 
     def _ntfy(self, m):
@@ -3078,6 +3111,7 @@ class caregiverLink:
             "Title": title,
             "Priority": prio,
             "Tags": tags,
+            "Cache": "no",
         }
         if self.url:
             hdrs["Click"] = self.url
@@ -4283,6 +4317,12 @@ class App:
         if i >= len(self.items):
             return
         it = self.items[i]
+        if it["kind"] == "sos_cat":
+            self.sos(via=via)
+            self.flash = (("tile", i), time.time() + 0.9)
+            if self.eye:
+                self.eye.note("SELECT EMERGENCY")
+            return
         if it["kind"] in ("cat", "back"):               # navigation: no message to the caregiver
             self.flash = (("tile", i), time.time() + 0.4)
             self.paint_tile(i)
@@ -4294,6 +4334,13 @@ class App:
             return
         o = it["opt"]
         text = o["label"]
+        if o.get("sos"):
+            self.sos(via=via)
+            self.flash = (("tile", i), time.time() + 0.9)
+            if self.eye:
+                self.eye.note("SELECT %s" % text)
+            threading.Timer(1.2, self.back_to_main).start()
+            return
         if o.get("device"):
             dev = o["device"]
             on = self.backend.state(dev) != "on"
@@ -5702,6 +5749,48 @@ header {
 .btn-danger  { background: var(--paper); border-color: var(--danger); color: var(--danger); }
 .btn-on { background: var(--success-soft); border-color: var(--success); color: var(--success); }
 
+/* Pointer vs Each-Tile toggle switch */
+.mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.05);
+}
+.mode-opt {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mode-opt.active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(21,94,148,0.28);
+}
+.mode-axis-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.22);
+  color: inherit;
+  letter-spacing: 0.3px;
+}
+
 .hint-bar {
   padding: 4px 0;
   font-size: 13px;
@@ -5759,18 +5848,18 @@ header {
   color: var(--warning);
 }
 
-/* ── Three-column layout ── */
+/* ── Two-column layout (maximized choices panel) ── */
 .main-content {
   display: grid;
-  grid-template-columns: minmax(185px, 23%) minmax(0, 1.55fr) minmax(220px, 31%);
-  gap: clamp(8px, 1vw, 14px);
+  grid-template-columns: minmax(195px, 21%) minmax(0, 1fr);
+  gap: clamp(10px, 1.1vw, 16px);
   padding: 10px clamp(10px, 1.4vw, 18px) 12px;
   flex: 1;
   min-height: 0;
   min-width: 0;
 }
 @media (min-width: 1360px) {
-  .main-content { grid-template-columns: 280px 1fr 380px; }
+  .main-content { grid-template-columns: 265px 1fr; }
 }
 
 /* ── Generic panel ── */
@@ -5848,19 +5937,22 @@ header {
 
 .tiles-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(2, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
   grid-auto-rows: 1fr;
-  gap: 10px;
+  gap: clamp(10px, 1.2vw, 18px);
   flex: 1;
+  width: 100%;
+  height: 100%;
   min-height: 0;
+  min-width: 0;
 }
 
 /* Each tile fills its cell completely */
 .tile {
   background: var(--paper);
   border: 2.5px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -5870,6 +5962,8 @@ header {
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(0,0,0,0.03);
   outline: none;
+  min-width: 0;
+  min-height: 0;
   -webkit-tap-highlight-color: transparent;
 }
 .tile.tile-hot {
@@ -5881,20 +5975,45 @@ header {
   border-color: var(--success);
   background: var(--success-soft);
 }
+.tile.tile-urgent {
+  border-color: rgba(185,28,28,0.45);
+  background: #fff6f6;
+}
 .tile.tile-urgent .tile-cat {
   color: var(--danger);
+}
+.tile.tile-urgent.tile-hot {
+  border-color: var(--danger);
+  background: #fee2e2;
+  box-shadow: 0 0 0 4px rgba(185,28,28,0.28);
+}
+.tile.tile-sos {
+  background: #b91c1c;
+  border-color: #991b1b;
+  color: #fff;
+}
+.tile.tile-sos .tile-cat { color: rgba(255,255,255,0.88); }
+.tile.tile-sos .tile-label { color: #fff; }
+.tile.tile-sos.tile-hot {
+  background: #dc2626;
+  border-color: var(--orange);
+  box-shadow: 0 0 0 5px rgba(224,123,0,0.45);
+}
+.tile.tile-sos.tile-flash {
+  background: var(--success);
+  border-color: var(--success);
 }
 
 /* Category label sits in top-left corner */
 .tile-cat {
   position: absolute;
-  top: 8px;
-  left: 10px;
-  font-size: 9px;
+  top: 12px;
+  left: 16px;
+  font-size: 11px;
   font-weight: 800;
   color: var(--muted);
   text-transform: uppercase;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.7px;
 }
 .tile.tile-hot   .tile-cat { color: var(--orange); }
 .tile.tile-flash .tile-cat { color: var(--success); }
@@ -5906,14 +6025,14 @@ header {
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: clamp(16px, 2.2vw, 40px);
+  font-size: clamp(24px, 3vw, 56px);
   font-weight: 900;
   color: var(--ink);
-  line-height: 1.15;
-  letter-spacing: -0.4px;
+  line-height: 1.12;
+  letter-spacing: -0.5px;
   word-break: normal;
   overflow-wrap: break-word;
-  padding: 22px 8px 10px 8px;
+  padding: 28px 16px 14px 16px;
   width: 100%;
 }
 
@@ -6077,7 +6196,8 @@ header {
 }
 .device-progress.full { background: var(--success); }
 
-/* ── Gaze cursor dot ── */
+/* ── Gaze cursor dot (hidden completely in Each-Tile mode) ── */
+body.step-mode #edot { display: none !important; }
 #edot {
   position: fixed;
   width: 24px; height: 24px;
@@ -6324,7 +6444,14 @@ header {
     <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;margin-right:8px;">
       <input type="checkbox" id="chk-eye" checked> Eye control
     </label>
-    <button class="btn" id="btn-mode">Mode: Pointer (M)</button>
+    <div class="mode-toggle" id="mode-toggle" role="group" aria-label="Selection mode (M)">
+      <button type="button" class="mode-opt active" id="btn-mode-pointer" title="Pointer selection (M)">Pointer</button>
+      <button type="button" class="mode-opt" id="btn-mode-step" title="Each-tile selection (M)">
+        <span>Each Tile</span>
+        <span class="mode-axis-pill" id="mode-axis-pill" style="display:none;">H ONLY</span>
+      </button>
+      <span style="font-size:11px;font-weight:800;color:var(--muted);padding:0 8px 0 4px;user-select:none;" title="Press M to toggle mode">(M)</span>
+    </div>
     <button class="btn" id="btn-blink">Blink select: ON (B)</button>
     <button class="btn" id="btn-gaze">Gaze select: ON (G)</button>
     <button class="btn btn-primary" id="btn-cal">Calibrate eyes (E)</button>
@@ -6405,62 +6532,6 @@ header {
         <div class="spoken-text" id="spoken-text">Ready when you are.</div>
       </div>
       <button class="btn btn-primary" id="btn-repeat" aria-label="Repeat last phrase aloud">🔊 Repeat</button>
-    </div>
-  </div>
-
-  <!-- Col 3: Room & Emergency (BIG, CONVENIENT) -->
-  <div class="panel">
-    <div class="panel-header">
-      <div><span class="panel-num">03</span><span class="panel-title">Room &amp; emergency</span></div>
-      <span class="panel-tag">ALWAYS AVAILABLE</span>
-    </div>
-    <div class="room-wrap">
-
-      <!-- SOS – largest element, most prominent -->
-      <div class="sos-btn" id="sos-btn" data-target-type="sos" data-target-id="null">
-        🚨 I NEED<br>HELP NOW
-        <div class="sos-progress" id="sos-progress"></div>
-      </div>
-
-      <!-- Light 1 -->
-      <div class="device-card" id="dev-light1" data-target-type="device" data-target-id="light1">
-        <div class="device-left">
-          <div class="device-icon">💡</div>
-          <div class="device-info">
-            <span class="device-sub">Room Control</span>
-            <span class="device-name">Light 1</span>
-          </div>
-        </div>
-        <div class="device-badge" id="val-light1">OFF</div>
-        <div class="device-progress" id="prog-light1"></div>
-      </div>
-
-      <!-- Light 2 -->
-      <div class="device-card" id="dev-light2" data-target-type="device" data-target-id="light2">
-        <div class="device-left">
-          <div class="device-icon">💡</div>
-          <div class="device-info">
-            <span class="device-sub">Room Control</span>
-            <span class="device-name">Light 2</span>
-          </div>
-        </div>
-        <div class="device-badge" id="val-light2">OFF</div>
-        <div class="device-progress" id="prog-light2"></div>
-      </div>
-
-      <!-- Fan -->
-      <div class="device-card" id="dev-fan" data-target-type="device" data-target-id="fan">
-        <div class="device-left">
-          <div class="device-icon">💨</div>
-          <div class="device-info">
-            <span class="device-sub">Room Control</span>
-            <span class="device-name">Fan</span>
-          </div>
-        </div>
-        <div class="device-badge" id="val-fan">OFF</div>
-        <div class="device-progress" id="prog-fan"></div>
-      </div>
-
     </div>
   </div>
 </div><!-- end .main-content -->
@@ -6557,7 +6628,7 @@ async function pollState() {
     renderState(s);
   } catch(e) {
   } finally {
-    setTimeout(pollState, 35);
+    setTimeout(pollState, 50);
   }
 }
 
@@ -6578,6 +6649,7 @@ function renderState(s) {
       : (s.fb_status || 'Connecting to Firebase Database...');
   }
   document.body.classList.toggle('hide-cursor', Boolean(s.patient_unlocked && !s.show_cursor));
+  document.body.classList.toggle('step-mode', Boolean(s.patient_unlocked && s.mode === 'step'));
   if (!s.patient_unlocked) {
     wasPatUnlocked = false;
     if (patModal) patModal.style.display = 'flex';
@@ -6593,9 +6665,19 @@ function renderState(s) {
   document.getElementById('sys-dot').style.background = s.eye_color || 'var(--muted)';
   document.getElementById('sys-text').textContent = 'Eye tracking: ' + (s.eye_status || 'Waiting');
 
-  // Buttons
+  // Buttons & Pointer / Each-Tile toggle switch
   document.getElementById('chk-eye').checked = s.eye_control;
-  document.getElementById('btn-mode').textContent  = `Mode: ${s.mode === 'step' ? 'Step' : 'Pointer'} (M)`;
+  const isStepMode = s.mode === 'step';
+  const stepAxis = s.step_axis_mode || 'h';
+  const btnPtr  = document.getElementById('btn-mode-pointer');
+  const btnStep = document.getElementById('btn-mode-step');
+  const axisPill = document.getElementById('mode-axis-pill');
+  if (btnPtr)  btnPtr.classList.toggle('active', !isStepMode);
+  if (btnStep) btnStep.classList.toggle('active', isStepMode);
+  if (axisPill) {
+    axisPill.style.display = isStepMode ? 'inline-block' : 'none';
+    axisPill.textContent = stepAxis === 'hv' ? 'H / V' : 'H ONLY';
+  }
   document.getElementById('btn-blink').textContent = `Blink select: ${s.blink_select ? 'ON' : 'OFF'} (B)`;
   document.getElementById('btn-gaze').textContent  = `Gaze select: ${s.gaze_select  ? 'ON' : 'OFF'} (G)`;
 
@@ -6647,7 +6729,24 @@ function renderState(s) {
   // Sub caption
   let sub = `Look at an option (orange) and keep looking at it for ${dwellSec.toFixed(1)} seconds to select it.`;
   let tag = `LOOK ${dwellSec.toFixed(1)} s TO SELECT`;
-  if (s.gaze_select && s.blink_select) {
+  if (isStepMode) {
+    const dirNote = stepAxis === 'hv'
+      ? 'glance LEFT, RIGHT, UP or DOWN to move one tile (cursor hidden, H & V)'
+      : 'glance LEFT to move left tile or RIGHT to move right tile (cursor hidden, H-only)';
+    if (s.gaze_select && s.blink_select) {
+      sub = `Each-tile mode: ${dirNote}, then keep looking ${dwellSec.toFixed(1)} s or close eyes 0.2 s to select.`;
+      tag = stepAxis === 'hv' ? 'TILE STEP: H / V' : 'TILE STEP: H ONLY';
+    } else if (s.blink_select) {
+      sub = `Each-tile mode: ${dirNote}, then close your eyes for 0.2 seconds to select.`;
+      tag = stepAxis === 'hv' ? 'TILE STEP: H / V · BLINK 0.2 s' : 'TILE STEP: H ONLY · BLINK 0.2 s';
+    } else if (!s.gaze_select) {
+      sub = `Each-tile mode: ${dirNote}. Eye selection is OFF – tap a tile or press Enter.`;
+      tag = stepAxis === 'hv' ? 'TILE STEP: H / V' : 'TILE STEP: H ONLY';
+    } else {
+      sub = `Each-tile mode: ${dirNote}, then hold gaze ${dwellSec.toFixed(1)} s to select.`;
+      tag = stepAxis === 'hv' ? 'TILE STEP: H / V' : 'TILE STEP: H ONLY';
+    }
+  } else if (s.gaze_select && s.blink_select) {
     sub = `Look at an option (orange): keep looking ${dwellSec.toFixed(1)} s, or close your eyes 0.2 s, to select it.`;
     tag = `LOOK ${dwellSec.toFixed(1)} s / SHUT EYES`;
   } else if (s.blink_select) {
@@ -6674,67 +6773,6 @@ function renderState(s) {
 
   // Spoken
   document.getElementById('spoken-text').textContent = s.spoken;
-
-  // Devices
-  const l1Val = document.getElementById('val-light1');
-  const l2Val = document.getElementById('val-light2');
-  const fVal  = document.getElementById('val-fan');
-  const devL1 = document.getElementById('dev-light1');
-  const devL2 = document.getElementById('dev-light2');
-  const devFn = document.getElementById('dev-fan');
-
-  l1Val.textContent = s.devices.light1 ? "ON" : "OFF";
-  l2Val.textContent = s.devices.light2 ? "ON" : "OFF";
-  fVal.textContent  = s.devices.fan    ? "ON" : "OFF";
-
-  devL1.classList.toggle('is-on', Boolean(s.devices.light1));
-  devL2.classList.toggle('is-on', Boolean(s.devices.light2));
-  devFn.classList.toggle('is-on', Boolean(s.devices.fan));
-
-  const isDevL1 = s.eye_target && s.eye_target[0] === 'device' && s.eye_target[1] === 'light1';
-  const isDevL2 = s.eye_target && s.eye_target[0] === 'device' && s.eye_target[1] === 'light2';
-  const isDevFn = s.eye_target && s.eye_target[0] === 'device' && s.eye_target[1] === 'fan';
-
-  devL1.classList.toggle('hot', Boolean(isDevL1));
-  devL2.classList.toggle('hot', Boolean(isDevL2));
-  devFn.classList.toggle('hot', Boolean(isDevFn));
-
-  devL1.classList.toggle('is-flash', Boolean(s.flash && s.flash[0] === 'device' && s.flash[1] === 'light1'));
-  devL2.classList.toggle('is-flash', Boolean(s.flash && s.flash[0] === 'device' && s.flash[1] === 'light2'));
-  devFn.classList.toggle('is-flash', Boolean(s.flash && s.flash[0] === 'device' && s.flash[1] === 'fan'));
-
-  const pL1  = document.getElementById('prog-light1');
-  const pL2  = document.getElementById('prog-light2');
-  const pFan = document.getElementById('prog-fan');
-  const pSos = document.getElementById('sos-progress');
-
-  const updDev = (pEl, isHot) => {
-    if (isHot && s.gaze_select && s.dwell_frac > 0) {
-      pEl.style.width = Math.min(100, Math.round(s.dwell_frac * 100)) + '%';
-      pEl.className = 'device-progress ' + (s.dwell_frac >= 1 ? 'full' : '');
-    } else if (isHot && s.blink_select && s.closed && s.shut_for > 0) {
-      const p = Math.min(100, Math.round((s.shut_for / 0.2) * 100));
-      pEl.style.width = p + '%';
-      pEl.className = 'device-progress ' + (p >= 100 ? 'full' : '');
-    } else {
-      pEl.style.width = '0%';
-    }
-  };
-  updDev(pL1, isDevL1);
-  updDev(pL2, isDevL2);
-  updDev(pFan, isDevFn);
-
-  // SOS progress
-  const isSos = s.eye_target && s.eye_target[0] === 'sos';
-  const isSosFlash = s.flash && s.flash[0] === 'sos';
-  document.getElementById('sos-btn').className = 'sos-btn' + (isSos ? ' hot' : '') + (isSosFlash ? ' is-flash' : '');
-  if (isSos && s.gaze_select && s.dwell_frac > 0) {
-    pSos.style.width = Math.min(100, Math.round(s.dwell_frac * 100)) + '%';
-  } else if (isSos && s.blink_select && s.closed && s.shut_for > 0) {
-    pSos.style.width = Math.min(100, Math.round((s.shut_for / 0.2) * 100)) + '%';
-  } else {
-    pSos.style.width = '0%';
-  }
 
   // Alert banner
   const ab = document.getElementById('alert-banner');
@@ -6789,16 +6827,21 @@ function renderState(s) {
   if (ij !== lastItemsJson) {
     lastItemsJson = ij;
     renderTiles(s.items);
-    setTimeout(reportRects, 60);
+    requestAnimationFrame(reportRects);
+    setTimeout(reportRects, 80);
   }
 
   // Tile highlights & progress
   document.querySelectorAll('.tile').forEach((tEl, idx) => {
     const it = (s.items && s.items[idx]) || {};
-    const isUrg   = it.opt && it.opt.urgent;
+    const isSos   = Boolean(it.opt && it.opt.sos);
+    const isUrg   = Boolean(it.urgent || (it.opt && it.opt.urgent));
     const isHot   = s.eye_target && s.eye_target[0] === 'tile' && s.eye_target[1] === idx;
     const isFlash = s.flash      && s.flash[0]      === 'tile' && s.flash[1]      === idx;
-    tEl.className = 'tile' + (isUrg ? ' tile-urgent' : '') + (isFlash ? ' tile-flash' : (isHot ? ' tile-hot' : ''));
+    tEl.className = 'tile'
+      + (isUrg   ? ' tile-urgent' : '')
+      + (isSos   ? ' tile-sos'    : '')
+      + (isFlash ? ' tile-flash'  : (isHot ? ' tile-hot' : ''));
     const prog = tEl.querySelector('.tile-progress');
     if (prog) {
       if (isHot && s.gaze_select && s.dwell_frac > 0) {
@@ -6814,9 +6857,9 @@ function renderState(s) {
     }
   });
 
-  // Eye dot
+  // Eye dot (only shown in Pointer mode; removed completely in Each-Tile step mode)
   const edot = document.getElementById('edot');
-  if (s.eye_control && s.pointer && !s.cal.active) {
+  if (s.eye_control && s.pointer && !s.cal.active && s.mode !== 'step') {
     edot.style.display = 'block';
     edot.style.left = (s.pointer[0] * window.innerWidth)  + 'px';
     edot.style.top  = (s.pointer[1] * window.innerHeight) + 'px';
@@ -6846,16 +6889,27 @@ function renderState(s) {
 
 function renderTiles(items) {
   const grid = document.getElementById('tiles-grid');
+  const list = items || [];
+  const n = list.length;
+  const cols = n <= 1 ? 1 : ((n === 2 || n === 4) ? 2 : ((n === 3 || n === 5 || n === 6 || n === 9) ? 3 : 4));
+  const rows = Math.max(1, Math.ceil(n / cols));
+  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  grid.style.gridTemplateRows    = `repeat(${rows}, minmax(0, 1fr))`;
   grid.innerHTML = '';
-  (items || []).forEach((item, idx) => {
+  list.forEach((item, idx) => {
     const tile = document.createElement('div');
     tile.className = 'tile';
     tile.setAttribute('data-target-type', 'tile');
     tile.setAttribute('data-target-id', idx);
     const sub = item.sublabel || (item.opt && item.opt.sublabel) || '';
+    const isSos = Boolean(item.opt && item.opt.sos);
+    const isUrg = Boolean(item.urgent || (item.opt && item.opt.urgent));
+    if (isUrg) tile.classList.add('tile-urgent');
+    if (isSos) tile.classList.add('tile-sos');
+    const lblText = isSos ? ('🚨 ' + (item.label || '')) : (item.label || '');
     tile.innerHTML = `
       <div class="tile-cat">${item.category || ''}</div>
-      <div class="tile-label"><div><div>${item.label || ''}</div>${sub ? '<div style="font-size:12px;font-weight:700;color:var(--accent);margin-top:4px;">' + sub + '</div>' : ''}</div></div>
+      <div class="tile-label"><div><div>${lblText}</div>${sub ? '<div style="font-size:13px;font-weight:700;color:var(--accent);margin-top:4px;">' + sub + '</div>' : ''}</div></div>
       <div class="tile-progress"></div>
     `;
     tile.addEventListener('click', () => {
@@ -6874,14 +6928,13 @@ function renderTiles(items) {
 document.getElementById('btn-cal').addEventListener('click',  () => fetch('/api/calibrate',     { method: 'POST' }));
 document.getElementById('btn-ver').addEventListener('click',  () => fetch('/api/verify',         { method: 'POST' }));
 document.getElementById('btn-rec').addEventListener('click',  () => fetch('/api/recentre',       { method: 'POST' }));
-document.getElementById('btn-mode').addEventListener('click', () => fetch('/api/mode',           { method: 'POST' }));
+document.getElementById('btn-mode-pointer').addEventListener('click', () =>
+  fetch('/api/mode', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode:'pointer'}) }));
+document.getElementById('btn-mode-step').addEventListener('click', () =>
+  fetch('/api/mode', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode:'step'}) }));
 document.getElementById('btn-blink').addEventListener('click',() => fetch('/api/select_mode', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'blink'}) }));
 document.getElementById('btn-gaze').addEventListener('click', () => fetch('/api/select_mode', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'gaze'}) }));
 document.getElementById('chk-eye').addEventListener('change', e => fetch('/api/eye_control', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({enabled:e.target.checked}) }));
-document.getElementById('sos-btn').addEventListener('click',  () => {
-  getAudio();
-  fetch('/api/sos', { method: 'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({via:'button'}) });
-});
 document.getElementById('btn-ack').addEventListener('click',  () => fetch('/api/ack',            { method: 'POST' }));
 document.getElementById('btn-ack-reply').addEventListener('click', () => fetch('/api/ack_reply', { method: 'POST' }));
 document.getElementById('btn-ack-call').addEventListener('click', () => fetch('/api/ack_call', { method: 'POST' }));
@@ -6904,13 +6957,6 @@ document.getElementById('btn-bvoice').addEventListener('click', function() {
   this.textContent = labels[browserVoiceMode];
   this.classList.toggle('btn-on', browserVoiceMode === 'on');
   if (browserVoiceMode === 'on') speakBrowser('Browser voice enabled', 0);
-});
-
-['light1', 'light2', 'fan'].forEach(dev => {
-  document.getElementById('dev-' + dev).addEventListener('click', () => {
-    getAudio();
-    fetch('/api/device', { method: 'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({device:dev, by:'patient', via:'mouse'}) });
-  });
 });
 
 // Keyboard shortcuts
@@ -7282,6 +7328,48 @@ header {
   gap: 12px;
 }
 .btn-on { background: var(--success-soft); border-color: var(--success); color: var(--success); }
+
+/* Pointer vs Each-Tile toggle switch */
+.mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.05);
+}
+.mode-opt {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.mode-opt.active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(21,94,148,0.28);
+}
+.mode-axis-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.22);
+  color: inherit;
+  letter-spacing: 0.3px;
+}
 .reply-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .reply-row input { flex: 1; min-width: 180px; }
 .med-row {
@@ -8696,6 +8784,9 @@ class WebApp:
         self.target_hist = deque(maxlen=150)
         self.eye_target = None
         self.step_next = 0.0
+        self._step_dir = (0, 0)
+        self._step_t0 = 0.0
+        self._step_anchor = None
         self.was_closed = False
         self.live = False
         self._cal_seen = False
@@ -8989,11 +9080,11 @@ class WebApp:
 
     def effective_options(self):
         base = [dict(o) for o in self.options if (o.get("category") or "Other") != "People"]
-        # Preserve original category order: inject People right before Answers
+        # Preserve original category order: inject People right before Emergency
         out = []
         inserted = False
         for o in base:
-            if not inserted and (o.get("category") or "") == "Answers":
+            if not inserted and (o.get("category") or "") == "Emergency":
                 out.extend(self._people_options())
                 inserted = True
             out.append(o)
@@ -9063,7 +9154,12 @@ class WebApp:
             out = []
             for c in cats:
                 k = sum(1 for o in opts if (o.get("category") or "Other") == c)
-                out.append(dict(kind="cat", label=c, category="%d option%s" % (k, "" if k == 1 else "s")))
+                if c == "Emergency":
+                    out.append(dict(kind="sos_cat", label="Emergency", category="EMERGENCY SOS",
+                                    urgent=True, opt=dict(sos=True, urgent=True)))
+                else:
+                    out.append(dict(kind="cat", label=c, category="%d option%s" % (k, "" if k == 1 else "s"),
+                                    urgent=False))
             return out
         out = [dict(kind="opt", label=o["label"], category=o.get("category") or "",
                     sublabel=o.get("sublabel") or "", opt=o)
@@ -9073,12 +9169,26 @@ class WebApp:
 
     def show_page(self, page):
         self.page = page
-        self.rearm = "wait"
-        self.eye_target, self.cand, self.flash = None, None, (None, 0.0)
-        self.target_hist.clear()
         self.items = self.page_items()
-        if self.eye:
-            self.eye.set_hover_label("")
+        self.cand, self.flash = None, (None, 0.0)
+        self.target_hist.clear()
+        self._step_dir = (0, 0)
+        self._step_t0 = 0.0
+        self._step_anchor = None
+        self.step_next = time.monotonic() + 0.35
+        if self.mode == "step" and self.items:
+            self.rearm = None
+            self.dwell_lock = max(getattr(self, "dwell_lock", 0.0), time.monotonic() + 1.0)
+            self.eye_target = ("tile", 0)
+            if self.eye:
+                self.eye.set_hover_label(self.target_label(self.eye_target))
+        else:
+            # Time cooldown prevents accidental instant select without locking out the first tile you look at
+            self.rearm = None
+            self.dwell_lock = max(getattr(self, "dwell_lock", 0.0), time.monotonic() + 1.0)
+            self.eye_target = None
+            if self.eye:
+                self.eye.set_hover_label("")
 
     def back_to_main(self):
         if self.page is not None:
@@ -9215,6 +9325,12 @@ class WebApp:
         if i >= len(self.items):
             return
         it = self.items[i]
+        if it["kind"] == "sos_cat":
+            self.sos(via=via)
+            self.flash = (("tile", i), time.time() + 0.9)
+            if self.eye:
+                self.eye.note("SELECT EMERGENCY")
+            return
         if it["kind"] in ("cat", "back"):
             self.flash = (("tile", i), time.time() + 0.4)
             target = it["label"] if it["kind"] == "cat" else None
@@ -9232,6 +9348,13 @@ class WebApp:
             return
         o = it["opt"]
         text = o["label"]
+        if o.get("sos"):
+            self.sos(via=via)
+            self.flash = (("tile", i), time.time() + 0.9)
+            if self.eye:
+                self.eye.note("SELECT %s" % text)
+            threading.Timer(1.2, self.back_to_main).start()
+            return
         if o.get("device"):
             dev = o["device"]
             on = self.backend.state(dev) != "on"
@@ -9392,7 +9515,7 @@ class WebApp:
     def debounce(self, cand):
         n = self.snap.get("frame_n", 0)
         fps = self.snap.get("fps") or 30.0
-        need = max(2, min(self.confirm_frames, int(round(fps * 0.25))))
+        need = max(2, min(self.confirm_frames, int(round(fps * 0.15))))
         if self.eye_target is not None:
             need = max(need, int(round(fps * SWITCH_HOLD)))
         if cand == self.eye_target:
@@ -9439,10 +9562,46 @@ class WebApp:
         self.backend.log_event("system", "TTS speech rate set to %d" % self.tts_rate)
         self.schedule_save()
 
-    def toggle_mode(self):
-        self.mode = "step" if self.mode == "pointer" else "pointer"
-        self.step_next = 0.0
-        self.backend.log_event("eye", "Gaze mode: %s" % self.mode)
+    def _tile_cols(self, n):
+        if n <= 1:
+            return 1
+        if n in (2, 4):
+            return 2
+        if n in (3, 5, 6, 9):
+            return 3
+        return 4
+
+    def step_axis_mode(self):
+        """Allow horizontal+vertical stepping ('hv') only when vertical gaze accuracy is reliable;
+        otherwise restrict strictly to horizontal-only ('h') so vertical drift cannot cause wrong moves."""
+        s = getattr(self, "snap", None) or {}
+        if not s.get("calibrated"):
+            return "h"
+        acc = s.get("accuracy")
+        acc_x = s.get("accuracy_x")
+        acc_y = s.get("accuracy_y")
+        if acc_y is not None:
+            if acc is not None and acc <= 0.13 and acc_y <= 0.09 and (acc_x is None or acc_y <= max(0.08, acc_x * 1.6)):
+                return "hv"
+            return "h"
+        if acc is not None and acc <= 0.10:
+            return "hv"
+        return "h"
+
+    def toggle_mode(self, target_mode=None):
+        if target_mode in ("pointer", "step"):
+            if self.mode == target_mode:
+                return
+            self.mode = target_mode
+        else:
+            self.mode = "step" if self.mode == "pointer" else "pointer"
+        self.step_next = time.monotonic() + 0.35
+        self._step_dir = (0, 0)
+        self._step_t0 = 0.0
+        self._step_anchor = None
+        if self.mode == "step" and self.items and (self.eye_target is None or self.eye_target[0] != "tile"):
+            self.eye_target = ("tile", 0)
+        self.backend.log_event("eye", "Gaze mode: %s (%s)" % (self.mode, self.step_axis_mode() if self.mode == "step" else "2d"))
         self.schedule_save()
 
     def hit_test(self, px, py):
@@ -9452,51 +9611,157 @@ class WebApp:
 
     def step_move(self, dx, dy):
         n = len(self.items)
-        rows = max(1, (n + 2) // 3)
+        if n <= 0:
+            return None
+        axis_mode = self.step_axis_mode()
+        dx = 1 if dx > 0 else (-1 if dx < 0 else 0)
+        dy = (1 if dy > 0 else (-1 if dy < 0 else 0)) if axis_mode == "hv" else 0
+        if dx and dy:
+            dy = 0
         t = self.eye_target
-        room_items = [("sos", None), ("device", "light1"), ("device", "light2"), ("device", "fan")]
-
-        if t is None:
+        if not (t and t[0] == "tile" and isinstance(t[1], int) and 0 <= t[1] < n):
             return ("tile", 0)
-        kind, val = t
-        if kind == "tile":
-            r, c = divmod(val, 3)
-            if dx > 0 and c == 2:
-                target_idx = min(r, len(room_items) - 1)
-                return room_items[target_idx]
-            r = r + dy
-            c = c + dx
-            if r < 0: r = 0
-            if r >= rows:
-                return room_items[0]
-            c = min(max(c, 0), 2)
-            idx = r * 3 + c
-            return ("tile", min(idx, n - 1))
-        elif kind in ("sos", "device"):
-            cur_idx = 0
-            for i, item in enumerate(room_items):
-                if item == (kind, val):
-                    cur_idx = i
-                    break
-            if dx < 0:
-                target_row = min(cur_idx, rows - 1)
-                target_col = min(2, n - 1)
-                return ("tile", min(target_row * 3 + target_col, n - 1))
-            new_idx = min(max(cur_idx + dy, 0), len(room_items) - 1)
-            return room_items[new_idx]
-        return ("tile", 0)
+        idx = t[1]
+        if dx == 0 and dy == 0:
+            return ("tile", idx)
+        if axis_mode != "hv":
+            return ("tile", (idx + dx) % n)
+        cols = self._tile_cols(n)
+        rows = max(1, (n + cols - 1) // cols)
+        r, c = divmod(idx, cols)
+        if dx != 0:
+            row_start = r * cols
+            row_end = min(n - 1, row_start + cols - 1)
+            nc = max(0, min(row_end - row_start, c + dx))
+            return ("tile", row_start + nc)
+        nr = r + dy
+        if 0 <= nr < rows and (nr * cols + c) < n:
+            return ("tile", nr * cols + c)
+        return ("tile", idx)
+
+    def _tile_norm_bounds(self):
+        """Return (rects_by_idx, (gx0, gy0, gx1, gy1)) normalized to [0..1] window coordinates."""
+        n = len(self.items)
+        RW, RH = getattr(self, "client_viewport", (1280, 720))
+        RW = max(float(RW or 1280), 1.0)
+        RH = max(float(RH or 720), 1.0)
+        by_idx = {}
+        for entry in (getattr(self, "client_rects", None) or []):
+            if not isinstance(entry, (list, tuple)) or len(entry) < 2:
+                continue
+            key, rect = entry[0], entry[1]
+            if isinstance(key, (list, tuple)) and len(key) >= 2 and key[0] == "tile" and isinstance(rect, (list, tuple)) and len(rect) >= 4:
+                try:
+                    idx = int(key[1])
+                    x0, y0, x1, y1 = float(rect[0]), float(rect[1]), float(rect[2]), float(rect[3])
+                except (TypeError, ValueError):
+                    continue
+                if 0 <= idx < n:
+                    by_idx[idx] = (x0 / RW, y0 / RH, x1 / RW, y1 / RH)
+        if not by_idx and n > 0:
+            cols = self._tile_cols(n)
+            rows = max(1, (n + cols - 1) // cols)
+            gx0, gy0, gx1, gy1 = 0.22, 0.18, 0.98, 0.88
+            cw = (gx1 - gx0) / cols
+            ch = (gy1 - gy0) / rows
+            for idx in range(n):
+                r, c = divmod(idx, cols)
+                by_idx[idx] = (gx0 + c * cw, gy0 + r * ch, gx0 + (c + 1) * cw, gy0 + (r + 1) * ch)
+        if not by_idx:
+            return {}, (0.22, 0.18, 0.98, 0.88)
+        gx0 = min(v[0] for v in by_idx.values())
+        gy0 = min(v[1] for v in by_idx.values())
+        gx1 = max(v[2] for v in by_idx.values())
+        gy1 = max(v[3] for v in by_idx.values())
+        return by_idx, (gx0, gy0, gx1, gy1)
 
     def step_from_gaze(self, pointer):
-        u, v = pointer
-        dx = (u > 0.70) - (u < 0.30)
-        dy = (v > 0.75) - (v < 0.25)
+        n = len(self.items)
+        if n <= 0:
+            return
+        if self.eye_target is None or self.eye_target[0] != "tile" or not (isinstance(self.eye_target[1], int) and 0 <= self.eye_target[1] < n):
+            self.set_eye_target(("tile", 0))
+        u, v = float(pointer[0]), float(pointer[1])
+        ge = (getattr(self, "snap", None) or {}).get("gaze_eye")
+        u_eff = (0.5 + float(ge[0]) * 2.2) if (ge is not None and (u <= -0.15 or u >= 1.15)) else u
+        v_eff = (0.5 + float(ge[1]) * 2.5) if (ge is not None and (v <= -0.15 or v >= 1.15)) else v
+
+        axis_mode = self.step_axis_mode()
+        cols = self._tile_cols(n)
+        rows = max(1, (n + cols - 1) // cols)
+        t = self.eye_target
+        idx = t[1] if (t and t[0] == "tile" and isinstance(t[1], int) and 0 <= t[1] < n) else 0
+        r_cur, c_cur = divmod(idx, cols)
+
+        col_step = 0.44 / max(cols, 2)
+        row_step = 0.34 / max(rows, 2)
+        trig_h = max(0.072, 0.62 * col_step)
+        trig_v = max(0.082, 0.62 * row_step)
+
+        anchor = getattr(self, "_step_anchor", None)
+        if anchor is None:
+            self._step_anchor = [u_eff, v_eff]
+            self._step_dir = (0, 0)
+            self._step_t0 = 0.0
+            return
+
+        du = u_eff - anchor[0]
+        dv = v_eff - anchor[1]
+
+        # Gentle drift absorption inside deadband so resting posture shift never causes unintended steps
+        if abs(du) < 0.60 * trig_h:
+            anchor[0] += 0.04 * du
+            du = u_eff - anchor[0]
+        if abs(dv) < 0.60 * trig_v:
+            anchor[1] += 0.04 * dv
+            dv = v_eff - anchor[1]
+
+        raw_dx = (du > trig_h) - (du < -trig_h)
+        raw_dy = ((dv > trig_v) - (dv < -trig_v)) if axis_mode == "hv" else 0
+        dx, dy = raw_dx, raw_dy
+
+        if axis_mode == "hv":
+            at_left = (c_cur == 0)
+            at_right = (c_cur == cols - 1 or idx == n - 1)
+            at_top = (r_cur == 0)
+            at_bot = (r_cur >= rows - 1 or ((r_cur + 1) * cols + c_cur) >= n)
+            if (dx < 0 and at_left) or (dx > 0 and at_right):
+                anchor[0] += 0.03 * du
+                dx = 0
+            if (dy < 0 and at_top) or (dy > 0 and at_bot):
+                anchor[1] += 0.03 * dv
+                dy = 0
+
+        if dx and dy:
+            if abs(du) / trig_h >= abs(dv) / trig_v:
+                dy = 0
+            else:
+                dx = 0
+
         now = time.monotonic()
-        if dx or dy:
-            if now >= self.step_next:
-                self.set_eye_target(self.step_move(dx, dy))
-                self.step_next = now + STEP_REPEAT
-        else:
-            self.step_next = now + STEP_FIRST
+        if dx == 0 and dy == 0:
+            self._step_dir = (0, 0)
+            self._step_t0 = 0.0
+            return
+
+        if (dx, dy) != getattr(self, "_step_dir", (0, 0)):
+            self._step_dir = (dx, dy)
+            self._step_t0 = now
+            self.step_next = min(self.step_next, now + 0.18)
+            return
+
+        if (now - getattr(self, "_step_t0", now)) < 0.18 or now < self.step_next:
+            return
+
+        nxt = self.step_move(dx, dy)
+        self.set_eye_target(nxt)
+        if dx != 0:
+            anchor[0] += dx * min(abs(du), col_step)
+        if dy != 0:
+            anchor[1] += dy * min(abs(dv), row_step)
+        self._step_dir = (0, 0)
+        self._step_t0 = 0.0
+        self.step_next = now + 0.48
 
     def target_label(self, target):
         if target is None:
@@ -9695,7 +9960,7 @@ class WebApp:
         use = self.eye_control
         self.auto_recentre_check(s, cal)
         live = use and s["calibrated"] and not cal["active"]
-        if live and s["closed"] and not self.was_closed:
+        if live and self.mode == "pointer" and s["closed"] and not self.was_closed:
             self.set_eye_target(self.target_before(time.monotonic() - s["close_dur"]))
 
         if s["pointer"] is not None and live:
@@ -10250,6 +10515,9 @@ async function boostEmu(){
                 "fps": float(s.get("fps", 0.0)),
                 "calibrated": bool(s.get("calibrated")),
                 "cal_error_pct": round(float(acc_val) * 100.0, 1) if acc_val is not None else None,
+                "cal_error_x_pct": round(float(s["accuracy_x"]) * 100.0, 1) if s.get("accuracy_x") is not None else None,
+                "cal_error_y_pct": round(float(s["accuracy_y"]) * 100.0, 1) if s.get("accuracy_y") is not None else None,
+                "step_axis_mode": self.step_axis_mode(),
                 "cal_model": str(s.get("model_name") or ""),
                 "cal": {
                     "active": bool(s.get("cal", {}).get("active")),
@@ -10618,10 +10886,12 @@ async function boostEmu(){
 
         @app.route("/api/mode", methods=["POST"])
         def api_mode():
-            self.toggle_mode()
+            data = request.get_json(silent=True) or {}
+            req_mode = data.get("mode")
+            self.toggle_mode(req_mode if req_mode in ("pointer", "step") else None)
             if self.patient_unlocked:
                 self._log_patient_op("gaze_mode_changed", "Mode set to %s" % self.mode, source="patient_control", mode=self.mode)
-            return jsonify({"ok": True, "mode": self.mode})
+            return jsonify({"ok": True, "mode": self.mode, "step_axis_mode": self.step_axis_mode()})
 
         @app.route("/api/step", methods=["POST"])
         def api_step():

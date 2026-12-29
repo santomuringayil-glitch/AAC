@@ -133,7 +133,7 @@ class FirebaseStore:
         while True:
             fn, args = self._q.get()
             try:
-                for wait in (0, 2, 5, 15, 30):
+                for wait in (0, 0.5, 1.5, 5):
                     if wait:
                         time.sleep(wait)
                     try:
@@ -1253,7 +1253,7 @@ class FirebaseStore:
                     self.medications = [m for m in meds if m.get("id") not in deleted_now]
             except Exception as exc:  # noqa: BLE001
                 log.debug("medication poll failed: %s", exc)
-            time.sleep(60)
+            time.sleep(15)
 
     @staticmethod
     def _parse_hhmm(time_str):

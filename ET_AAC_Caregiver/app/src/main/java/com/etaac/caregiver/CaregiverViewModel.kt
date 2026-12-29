@@ -154,7 +154,7 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
         pollJob = viewModelScope.launch(Dispatchers.IO) {
             while (isActive) {
                 pollOnce(forceOps = false)
-                delay(700L)
+                delay(350L)
             }
         }
     }
@@ -188,7 +188,7 @@ class CaregiverViewModel(application: Application) : AndroidViewModel(applicatio
                 _state.value = parsed
                 syncBackgroundMonitor(parsed.cgUnlocked)
                 val now = System.currentTimeMillis()
-                if (parsed.cgUnlocked && (forceOps || now - lastOpsPollMs > 2500L)) {
+                if (parsed.cgUnlocked && (forceOps || now - lastOpsPollMs > 1200L)) {
                     lastOpsPollMs = now
                     val opRes = api.get(url, "/api/caregiver/operations")
                     if (opRes.ok) {

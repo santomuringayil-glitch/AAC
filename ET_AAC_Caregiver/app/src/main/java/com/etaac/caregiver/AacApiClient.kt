@@ -49,8 +49,8 @@ class AacApiClient {
                 conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = method
                     useCaches = false
-                    connectTimeout = 5000
-                    readTimeout = 10000
+                    connectTimeout = 2500
+                    readTimeout = 4000
                     setRequestProperty("Accept", "application/json")
                     setRequestProperty("Accept-Encoding", "identity")
                     setRequestProperty("Connection", "close")
